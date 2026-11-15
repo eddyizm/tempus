@@ -910,4 +910,6 @@
     <string name="download_item_single_subtitle_formatter">%1$s items</string>
     <string name="ca_logs_label">Logboeken</string>
     <string name="ca_logs_title">Java-stacktrace</string>
+    <string name="devices_this_device">Dit apparaat</string>
+    <string name="devices_playing_on">Afspelen op %1$s</string>
 </resources>

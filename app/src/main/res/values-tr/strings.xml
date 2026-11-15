@@ -164,7 +164,6 @@
     <string name="login_empty">Sunucu eklenmedi</string>
     <string name="login_title">Subsonic sunucuları</string>
     <string name="login_title_expanded">Subsonic sunucuları</string>
-    <string name="media_route_menu_title">Yayınla</string>
     <string name="menu_play_shuffle_button">Karıştır</string>
     <string name="menu_add_to_queue_button">Sıraya ekle</string>
     <string name="menu_add_to_playlist_button">Çalma listesine ekle</string>
