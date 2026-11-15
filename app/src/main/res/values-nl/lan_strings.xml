@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lan_title">Externe speler</string>
-    <string name="lan_choose_device">Kies een externe speler</string>
     <string name="lan_searching">Spelers zoeken…</string>
     <string name="lan_connecting">Verbinden…</string>
     <string name="lan_reconnecting">Opnieuw verbinden… Het afspelen op de ontvanger gaat door.</string>
     <string name="lan_release_control">Afstandsbediening beëindigen</string>
-    <string name="lan_controlling">%1$s · Bediening beëindigen</string>
-    <string name="lan_operating_on">Afspelen op %1$s</string>
     <string name="lan_receiver_audio_settings">Stel audio-effecten in op de ontvangende telefoon.</string>
     <string name="lan_remote_active">Afstandsbediening</string>
     <string name="lan_no_track">Geen nummer wordt afgespeeld</string>
