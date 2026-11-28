@@ -280,6 +280,40 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aReplyWithUnescapedAmpersandsStillParses() {
+        // The R-N600A answers GetPositionInfo with the raw query string in TrackURI.
+        val response = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:00:00</TrackDuration>
+                  <TrackMetaData>&lt;DIDL-Lite&gt;&lt;item&gt;&lt;dc:title&gt;A &amp;amp; B&lt;/dc:title&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</TrackMetaData>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;p=secret&id=tr-1</TrackURI>
+                  <RelTime>0:00:03</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val out = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1", out["TrackURI"])
+        // The double-escaped title decodes one level, not two.
+        assertTrue(out["TrackMetaData"]!!.contains("A &amp; B"))
+        assertEquals("0:00:03", out["RelTime"])
+    }
+
+    @Test
+    fun escapingUnescapedAmpersandsLeavesEntitiesAlone() {
+        assertEquals(
+            "a &amp; b &lt; &quot; &#38;",
+            UpnpControlPoint.escapeUnescapedAmpersands("a & b &lt; &quot; &#38;")
+        )
+    }
+
+    @Test
     fun aTransitionRefusalIsToldFromOtherCodes() {
         assertTrue(UpnpException(701, "Transition not available").isTransitionRefused)
         assertEquals(false, UpnpException(606, "").isTransitionRefused)

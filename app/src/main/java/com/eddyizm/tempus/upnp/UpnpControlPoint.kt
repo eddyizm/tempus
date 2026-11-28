@@ -329,16 +329,16 @@ open class UpnpControlPoint(
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
-        /** Every leaf is recorded under its own name, so an errorCode nested in a Fault lands here too. */
+        /**
+         * Every leaf is recorded under its own name, so an errorCode nested in a Fault lands here too.
+         * Ampersands are escaped first; a reply that still does not parse is logged and read as empty.
+         */
         @JvmStatic
         fun parseSoapResponse(xml: String, action: String): Map<String, String> {
             val root = try {
-                DocumentBuilderFactory.newInstance()
-                    .also { it.isNamespaceAware = false }
-                    .newDocumentBuilder()
-                    .parse(InputSource(StringReader(xml)))
-                    .documentElement
+                parseDocumentElement(escapeUnescapedAmpersands(xml))
             } catch (e: Exception) {
+                Log.w(TAG, "unparseable SOAP reply for $action", e)
                 return emptyMap()
             }
 
@@ -346,6 +346,21 @@ open class UpnpControlPoint(
             collect(root, action, out)
             return out
         }
+
+        /** Escapes only the ampersands that are not already part of an entity or character reference. */
+        @JvmStatic
+        fun escapeUnescapedAmpersands(xml: String): String = UNESCAPED_AMPERSAND.replace(xml, "&amp;")
+
+        // `&amp;` stays, `&id=` becomes `&amp;id=`.
+        // Not context-aware: a bare & inside CDATA would be escaped too. UPnP replies do not use CDATA.
+        private val UNESCAPED_AMPERSAND = Regex("""&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)""")
+
+        private fun parseDocumentElement(xml: String): Element =
+            DocumentBuilderFactory.newInstance()
+                .also { it.isNamespaceAware = false }
+                .newDocumentBuilder()
+                .parse(InputSource(StringReader(xml)))
+                .documentElement
 
         @JvmStatic
         fun volumeMaxOf(scpd: String): Int? {
