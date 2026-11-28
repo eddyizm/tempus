@@ -78,11 +78,17 @@ class UpnpPlayerQueueTest {
             .addInterceptor(Interceptor { chain ->
                 val action = chain.request().header("SOAPAction").orEmpty().substringAfterLast('#').trim('"')
                 actions += action
+                var refusedHandover = false
                 if (action == "SetAVTransportURI") {
                     stoppedPolls.set(stoppedPollsAfterHandover)
                     val body = Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
-                    handovers += body.substringAfter("<CurrentURI>").substringBefore("</CurrentURI>")
+                    val uri = body.substringAfter("<CurrentURI>").substringBefore("</CurrentURI>")
                         .replace("&amp;", "&")
+                    handovers += uri
+                    if (refuseHandoverOnce?.let { uri.contains(it) } == true) {
+                        refuseHandoverOnce = null
+                        refusedHandover = true
+                    }
                     holdHandovers?.await(5, TimeUnit.SECONDS)
                 }
                 if (action == "SetNextAVTransportURI") {
@@ -104,6 +110,7 @@ class UpnpPlayerQueueTest {
                     reportedState
                 }
                 val fault = when {
+                    refusedHandover -> 716 to "Resource not found"
                     refuseCode != null -> refuseCode!! to "Refused"
                     refuseSeekCode != null && action == "Seek" -> refuseSeekCode!! to "Seek refused"
                     refusePauseCode != null && action == "Pause" -> refusePauseCode!! to "Pause refused"
@@ -131,6 +138,7 @@ class UpnpPlayerQueueTest {
     @Volatile private var refuseSeekCode: Int? = null
     @Volatile private var refusePauseCode: Int? = null
     @Volatile private var refuseNextUriCode: Int? = null
+    @Volatile private var refuseHandoverOnce: String? = null
     @Volatile private var reportedTrackUri: String? = null
     @Volatile private var delayNextUriMs = 0L
 
@@ -197,6 +205,7 @@ class UpnpPlayerQueueTest {
         refuseSeekCode = null
         refusePauseCode = null
         refuseNextUriCode = null
+        refuseHandoverOnce = null
         reportedTrackUri = null
         reportedState = "PLAYING"
         reportedRelTime = "00:00:05"
@@ -413,6 +422,28 @@ class UpnpPlayerQueueTest {
         assertTrue("never reached ready once the renderer switched", awaitState(Player.STATE_READY))
         assertEquals(listOf(urlAt(1)), handovers)
         assertNull(onMainGet { player.playerError })
+    }
+
+    @Test
+    fun aRendererThatCannotFetchTheNameIsHandedTheAddressInstead() {
+        refuseHandoverOnce = "localhost"
+        onMain {
+            player = UpnpPlayer(
+                controlPoint(), device, Looper.getMainLooper(),
+                streamUrl = { "http://localhost:4533/rest/stream?id=1" }
+            )
+            player.setMediaItems(listOf(itemWith(1, "flac")), 0, 0L)
+            player.playWhenReady = true
+        }
+
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+        assertEquals(
+            listOf(
+                "http://localhost:4533/rest/stream?id=1",
+                "http://127.0.0.1:4533/rest/stream?id=1"
+            ),
+            handovers
+        )
     }
 
     @Test
