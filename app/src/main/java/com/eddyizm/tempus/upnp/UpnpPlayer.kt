@@ -82,6 +82,9 @@ class UpnpPlayer(
     // Null once stopped. An LG C1 handed the URL it already plays wedges, so that restarts in place.
     @Volatile private var rendererUrl: String? = null
 
+    // Hosts the renderer could not fetch by name, as the addresses the phone resolved. Added on a 716.
+    @Volatile private var rendererHosts: Map<String, String> = emptyMap()
+
     // Loads asked for, so one overtaken before it ran does nothing and a burst of taps costs one.
     @Volatile private var loadGeneration = 0L
 
@@ -280,15 +283,15 @@ class UpnpPlayer(
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
-        val nextUrlBefore = urlOf(nextEntry())
+        val nextUrlBefore = nextEntry()?.url
         this.repeatMode = repeatMode
-        return if (urlOf(nextEntry()) != nextUrlBefore) worker.submit<Unit> { sendNextTrack() }
+        return if (nextEntry()?.url != nextUrlBefore) worker.submit<Unit> { sendNextTrack() }
         else Futures.immediateVoidFuture()
     }
 
     private fun editQueue(edit: (MutableList<Entry>) -> Unit): ListenableFuture<*> {
         val playingUid = currentEntry()?.uid
-        val nextUrlBefore = urlOf(nextEntry())
+        val nextUrlBefore = nextEntry()?.url
 
         val queue = playlist.toMutableList()
         edit(queue)
@@ -312,13 +315,26 @@ class UpnpPlayer(
                 durationUs = C.TIME_UNSET
                 loadLater(seekToMs = 0L)
             }
-            urlOf(nextEntry()) != nextUrlBefore ->
+            nextEntry()?.url != nextUrlBefore ->
                 worker.submit<Unit> { sendNextTrack() }
             else -> Futures.immediateVoidFuture()
         }
     }
 
-    private fun urlOf(entry: Entry?): String? = entry?.url
+    private fun urlOf(entry: Entry?): String? {
+        val url = entry?.url ?: return null
+        return UpnpStreamUrl.withAddress(url, rendererHosts)
+    }
+
+    /** Worker only, since a name lookup can block on the network. True when the address is new. */
+    private fun fallBackToAddress(entry: Entry): Boolean {
+        // Only the app's own server is rewritten; a station or podcast may need its name for a vhost.
+        if (entry.item.mediaMetadata.extras?.getString("type") != Constants.MEDIA_TYPE_MUSIC) return false
+        val host = entry.url?.let { UpnpStreamUrl.rendererHost(it) } ?: return false
+        if (rendererHosts[host.host] == host.literal) return false
+        rendererHosts = rendererHosts + (host.host to host.literal)
+        return true
+    }
 
     override fun handlePrepare(): ListenableFuture<*> = when {
         error != null -> loadLater(seekToMs = positionMs)
@@ -566,7 +582,7 @@ class UpnpPlayer(
 
     private fun loadCurrent(seekToMs: Long) {
         val entry = currentEntry() ?: return
-        val url = entry.url ?: run {
+        val url = urlOf(entry) ?: run {
             Log.w(TAG, "queue item has no uri, nothing to hand the renderer")
             return
         }
@@ -591,15 +607,7 @@ class UpnpPlayer(
         }
 
         try {
-            if (restart) {
-                seekWhenPlaying(seekToMs)
-            } else {
-                controlPoint.setAvTransportUri(device, url, metadataFor(entry.item, url))
-                rendererUrl = url
-                handedOverUrl = url
-                handedOverAt = SystemClock.elapsedRealtime()
-            }
-            if (playWhenReady) controlPoint.play(device)
+            handOverWithFallback(entry, url, restart, seekToMs)
         } catch (e: Exception) {
             fail(classify(entry, e))
             return
@@ -615,6 +623,30 @@ class UpnpPlayer(
         if (!playWhenReady) playbackState = Player.STATE_READY
         handler.post { if (playWhenReady) startPolling() }
         invalidateLater()
+    }
+
+    private fun handOver(entry: Entry, url: String, restart: Boolean, seekToMs: Long) {
+        if (restart) {
+            seekWhenPlaying(seekToMs)
+        } else {
+            controlPoint.setAvTransportUri(device, url, metadataFor(entry.item, url))
+            rendererUrl = url
+            handedOverUrl = url
+            handedOverAt = SystemClock.elapsedRealtime()
+        }
+        if (playWhenReady) controlPoint.play(device)
+    }
+
+    /** A 716 means the renderer could not fetch the URL; retry once with the address behind it. */
+    private fun handOverWithFallback(entry: Entry, url: String, restart: Boolean, seekToMs: Long) {
+        try {
+            handOver(entry, url, restart, seekToMs)
+        } catch (e: Exception) {
+            if (e !is UpnpException || !e.isResourceMissing || restart || !fallBackToAddress(entry)) throw e
+            val retryUrl = urlOf(entry) ?: throw e
+            if (retryUrl == url) throw e
+            handOver(entry, retryUrl, restart = false, seekToMs)
+        }
     }
 
     private fun classify(entry: Entry?, cause: Exception): PlaybackException =
@@ -829,8 +861,13 @@ class UpnpPlayer(
         } catch (e: UpnpException) {
             failingSince = 0L
             if (e.isResourceMissing && playWhenReady) {
-                currentEntry()?.let { fail(cannotUseTheStream(it, e)) } ?: run {
-                    Log.w(TAG, "could not read the renderer's state", e)
+                val entry = currentEntry()
+                if (entry != null && fallBackToAddress(entry) && urlOf(entry) != rendererUrl) {
+                    loadCurrent(seekToMs = positionNow())
+                } else {
+                    entry?.let { fail(cannotUseTheStream(it, e)) } ?: run {
+                        Log.w(TAG, "could not read the renderer's state", e)
+                    }
                 }
             } else {
                 Log.w(TAG, "could not read the renderer's state", e)
