@@ -1004,13 +1004,17 @@ class UpnpPlayer(
 
     private fun metadataFor(item: MediaItem, url: String): String {
         val metadata = item.mediaMetadata
-        // Tempus tags every item "audio", so protocolInfo keeps a wildcard media type. C1 plays FLAC.
+        // Sonos refuses a wildcard media type with 714, so the real type is named when it is known.
         return UpnpControlPoint.didl(
             url,
             metadata.title?.toString().orEmpty(),
             metadata.artist?.toString().orEmpty(),
             metadata.albumTitle?.toString().orEmpty(),
-            "*"
+            UpnpControlPoint.mimeTypeFor(
+                url,
+                metadata.extras?.getString("contentType"),
+                metadata.extras?.getString("suffix")
+            )
         )
     }
 
