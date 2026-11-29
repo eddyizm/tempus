@@ -87,10 +87,6 @@ class SongFavoriteContrastTest {
             else -> toggle.context.getColor(R.color.md_theme_light_surface)
         }
         assertEquals("Unexpected surface for mode=$mode amoled=$amoled", expectedSurface, surface)
-        if (amoled) {
-            val onSurface = MaterialColors.getColor(toggle, com.google.android.material.R.attr.colorOnSurface)
-            assertEquals("AMOLED heart tint", onSurface, toggle.backgroundTintList?.defaultColor)
-        }
         for (checked in listOf(false, true)) {
             toggle.isChecked = checked
             val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)

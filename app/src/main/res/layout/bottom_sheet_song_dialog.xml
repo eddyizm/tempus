@@ -36,7 +36,6 @@
             android:text=""
             android:textOff=""
             android:textOn=""
-            app:backgroundTint="?attr/colorOnSurface"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
