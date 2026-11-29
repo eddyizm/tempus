@@ -536,5 +536,4 @@ class LoginServerFragment : Fragment() {
                 }
             }
     }
-
 }
