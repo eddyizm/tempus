@@ -306,6 +306,26 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aWellFormedReplyIsReadAsSent() {
+        // A raw & inside CDATA parses today; escaping it would change the address and reload the track.
+        val response = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <TrackURI><![CDATA[http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1]]></TrackURI>
+                  <RelTime>0:00:03</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val out = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1", out["TrackURI"])
+    }
+
+    @Test
     fun escapingUnescapedAmpersandsLeavesEntitiesAlone() {
         assertEquals(
             "a &amp; b &lt; &quot; &#38;",

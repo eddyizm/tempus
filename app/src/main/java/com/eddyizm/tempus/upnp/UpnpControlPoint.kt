@@ -331,15 +331,21 @@ open class UpnpControlPoint(
 
         /**
          * Every leaf is recorded under its own name, so an errorCode nested in a Fault lands here too.
-         * Ampersands are escaped first; a reply that still does not parse is logged and read as empty.
+         * A reply is parsed as sent; only one that fails is retried with its unescaped ampersands
+         * escaped, since some renderers put a raw query string in TrackURI. A reply that still does
+         * not parse is logged and read as empty.
          */
         @JvmStatic
         fun parseSoapResponse(xml: String, action: String): Map<String, String> {
             val root = try {
-                parseDocumentElement(escapeUnescapedAmpersands(xml))
+                parseDocumentElement(xml)
             } catch (e: Exception) {
-                Log.w(TAG, "unparseable SOAP reply for $action", e)
-                return emptyMap()
+                try {
+                    parseDocumentElement(escapeUnescapedAmpersands(xml))
+                } catch (_: Exception) {
+                    Log.w(TAG, "unparseable SOAP reply for $action", e)
+                    return emptyMap()
+                }
             }
 
             val out = LinkedHashMap<String, String>()
@@ -347,12 +353,16 @@ open class UpnpControlPoint(
             return out
         }
 
-        /** Escapes only the ampersands that are not already part of an entity or character reference. */
+        /**
+         * Escapes only the ampersands that are not already part of an entity or character reference.
+         * Only reached for a reply that did not parse, so a well-formed reply is never rewritten.
+         */
         @JvmStatic
         fun escapeUnescapedAmpersands(xml: String): String = UNESCAPED_AMPERSAND.replace(xml, "&amp;")
 
         // `&amp;` stays, `&id=` becomes `&amp;id=`.
-        // Not context-aware: a bare & inside CDATA would be escaped too. UPnP replies do not use CDATA.
+        // Not context-aware: a bare & inside CDATA would be escaped too, but such a reply parses
+        // before this runs, so it never gets here.
         private val UNESCAPED_AMPERSAND = Regex("""&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)""")
 
         private fun parseDocumentElement(xml: String): Element =
