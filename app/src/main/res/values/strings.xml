@@ -881,6 +881,11 @@
     <string name="la_appbar_server_title">Server editor</string>
 
     <string name="la_greeting_description">Welcome to Tempus, an open-source music client for Subsonic, designed and built natively for Android.</string>
+    <string name="la_greeting_changelog_title">Changelog</string>
+    <string name="la_greeting_changelog_subtitle_features">Feature</string>
+    <string name="la_greeting_changelog_subtitle_fixes">Fixes</string>
+    <string name="la_greeting_changelog_subtitle_maintenance">Improvements &amp; Chores</string>
+    <string name="la_greeting_changelog_subtitle_others">Other Changes</string>
 
     <string name="la_server_title">Server Setup</string>
     <string name="la_server_field_server_empty_error">Mandatory field</string>
