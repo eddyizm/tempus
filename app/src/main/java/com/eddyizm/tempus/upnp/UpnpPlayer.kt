@@ -82,9 +82,13 @@ class UpnpPlayer(
     // Null once stopped. An LG C1 handed the URL it already plays wedges, so that restarts in place.
     @Volatile private var rendererUrl: String? = null
 
-    // Hosts the renderer failed to fetch by name, as the address the phone resolved.
-    // Read on the main thread, written on the worker; at most one entry per configured address.
+    // Hosts the renderer fetched by address after failing to fetch the name, once a track played
+    // by that address. Read on the main thread, written on the worker; one entry per host.
     @Volatile private var hostAddresses: Map<String, String> = emptyMap()
+
+    // The address retry in flight, kept aside until the renderer plays by it and dropped if it
+    // does not, so one refusal does not move every later track to the address.
+    @Volatile private var retryAddress: UpnpStreamUrl.HostMapping? = null
 
     // Loads asked for, so one overtaken before it ran does nothing and a burst of taps costs one.
     @Volatile private var loadGeneration = 0L
@@ -103,6 +107,9 @@ class UpnpPlayer(
     // A renderer reports stopped both before it starts and after it finishes.
     @Volatile private var rendererStarted = false
     @Volatile private var pollsBeforeStart = 0
+
+    // Started readings in a row. Kodi reports playing for about 130 ms on a stream it cannot fetch.
+    @Volatile private var startedReadings = 0
 
     /**
      * The URL last handed to the renderer with SetAVTransportURI, and when.
@@ -325,7 +332,9 @@ class UpnpPlayer(
     /** The URL as the renderer is given it; [Entry.url] is the configured one. */
     private fun handoverUrlOf(entry: Entry?): String? {
         val url = entry?.url ?: return null
-        return UpnpStreamUrl.withAddress(url, hostAddresses)
+        val held = retryAddress
+        val addresses = if (held == null) hostAddresses else hostAddresses + (held.host to held.address)
+        return UpnpStreamUrl.withAddress(url, addresses)
     }
 
     private fun configuredUrlOf(entry: Entry?): String? = entry?.url
@@ -337,8 +346,22 @@ class UpnpPlayer(
         val url = entry.url ?: return null
         val mapping = UpnpStreamUrl.addressFor(url) ?: return null
         if (hostAddresses[mapping.host] == mapping.address) return null
+        // The same address is tried once per failure, not once per poll that still reports it.
+        if (retryAddress == mapping) return null
+        retryAddress = mapping
+        return UpnpStreamUrl.withAddress(url, hostAddresses + (mapping.host to mapping.address))
+    }
+
+    /**
+     * Worker only. Keeps a host's address once the renderer is seen playing by it, so later tracks
+     * on that host are handed over by address directly. [stopRenderer] drops one that did not play.
+     */
+    private fun keepAddressThatPlayed() {
+        val mapping = retryAddress ?: return
+        if (rendererUrl?.toUri()?.host?.equals(mapping.address, ignoreCase = true) != true) return
+        retryAddress = null
         hostAddresses = hostAddresses + (mapping.host to mapping.address)
-        return UpnpStreamUrl.withAddress(url, hostAddresses)
+        Log.d(TAG, "renderer plays by ${mapping.address}, keeping it for ${mapping.host}")
     }
 
     override fun handlePrepare(): ListenableFuture<*> = when {
@@ -376,6 +399,7 @@ class UpnpPlayer(
                         playbackState = if (rendererStarted) Player.STATE_READY else Player.STATE_BUFFERING
                         rendererStarted = false
                         pollsBeforeStart = 0
+                        startedReadings = 0
                         pendingSeekMs?.let {
                             pendingSeekMs = null
                             seekOnceStarted(it)
@@ -583,6 +607,8 @@ class UpnpPlayer(
             Log.d(TAG, "renderer did not acknowledge the stop $why", e)
         }
         rendererUrl = null
+        // A stop before the address played drops the retry, so the next track tries the name again.
+        retryAddress = null
     }
 
     private fun loadCurrent(seekToMs: Long) {
@@ -598,6 +624,7 @@ class UpnpPlayer(
         nextTrackSentFor = null
         rendererStarted = false
         pollsBeforeStart = 0
+        startedReadings = 0
         playedHighWaterMs = 0
         playbackState = Player.STATE_BUFFERING
         invalidateLater()
@@ -796,6 +823,7 @@ class UpnpPlayer(
             durationUs = C.TIME_UNSET
             rendererStarted = false
             pollsBeforeStart = 0
+            startedReadings = 0
             stoppedAtEndPolls = 0
             playedHighWaterMs = 0
             positionMs = 0
@@ -853,8 +881,13 @@ class UpnpPlayer(
                     // Time spent buffering is not playback, and lands in the position otherwise.
                     if (playbackState != Player.STATE_READY) positionIsCurrentNow()
                     stoppedAtEndPolls = 0
-                    rendererStarted = true
-                    playbackState = Player.STATE_READY
+                    // Kodi reports playing for about 130 ms on a stream it cannot fetch, then stops.
+                    // One reading is not a start, or that stop is taken for a track that never played.
+                    if (!rendererStarted && ++startedReadings >= STARTED_READINGS) {
+                        rendererStarted = true
+                        keepAddressThatPlayed()
+                    }
+                    playbackState = if (rendererStarted) Player.STATE_READY else Player.STATE_BUFFERING
                     followOutsidePlayPause(transport["CurrentTransportState"] == "PLAYING")
                 }
                 "TRANSITIONING" -> {
@@ -951,6 +984,8 @@ class UpnpPlayer(
 
     // Only a stop while playing, on a renderer seen playing, can end a track.
     private fun onRemoteStopped(playedMs: Long, lengthMs: Long, endMs: Long, barMs: Long) {
+        // A stopped reading starts the count over, or a single playing reading before it still counts.
+        startedReadings = 0
         if (!playWhenReady) {
             rendererUrl = null
             playbackState = Player.STATE_IDLE
@@ -961,7 +996,17 @@ class UpnpPlayer(
         if (entry != null && !rendererStarted) {
             // Stopped before it starts, so the URL is still open.
             pollsBeforeStart += 1
-            if (pollsBeforeStart > MAX_POLLS_BEFORE_START) fail(cannotUseTheStream(entry, null))
+            if (pollsBeforeStart > MAX_POLLS_BEFORE_START) {
+                // Kodi and the WiiM take a URL they cannot fetch and only then report stopped,
+                // so the name is retried by address here too, not just on a 716.
+                val retryUrl = retryUrlFor(entry)?.takeIf { it != rendererUrl }
+                if (retryUrl != null) {
+                    Log.d(TAG, "renderer stopped before starting, retrying at $retryUrl")
+                    loadCurrent(seekToMs = 0L)
+                    return
+                }
+                fail(cannotUseTheStream(entry, null))
+            }
             return
         }
         rendererUrl = null
@@ -998,6 +1043,7 @@ class UpnpPlayer(
             durationUs = C.TIME_UNSET
             rendererStarted = false
             pollsBeforeStart = 0
+            startedReadings = 0
             playedHighWaterMs = 0
             loadCurrent(seekToMs = 0)
         } else {
@@ -1135,6 +1181,10 @@ class UpnpPlayer(
         private const val WAKE_LOCK_TAG = "tempus:UpnpPlayer"
 
         private const val MAX_POLLS_BEFORE_START = 5
+
+        // Started readings in a row before a renderer counts as playing, since Kodi reports one on a
+        // stream it cannot fetch. Costs about a poll interval of buffering on every new track.
+        private const val STARTED_READINGS = 2
 
         // Stopped polls waited out at a track end when the renderer holds the next one.
         private const val MAX_POLLS_AWAITING_HANDOVER = 3
