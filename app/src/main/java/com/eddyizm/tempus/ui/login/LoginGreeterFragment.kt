@@ -23,9 +23,7 @@ class LoginGreeterFragment : Fragment() {
     private var singlePageMode: Boolean = false
     private var _binding: FragmentLoginGreeterBinding? = null
     private val binding get() = _binding!!
-
-    // Replace with your Hilt/Dagger/ViewModelProvider setup as needed
-    private val viewModel: ChangelogViewModel by viewModels()
+    private val changelogViewModel: ChangelogViewModel by viewModels()
     private val changelogAdapter = ChangelogAdapter()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,37 +45,13 @@ class LoginGreeterFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Smooth-scroll to the changelog section when tapped
-        binding.scrollToChangelogPrompt.setOnClickListener {
-            binding.greeterScrollView.smoothScrollTo(0, binding.changelogSectionTitle.top)
-        }
+        initChangelog()
 
-        // Fade out the prompt as the user scrolls down
-        binding.greeterScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            val fadeDistance = 160f
-            val alpha = (1f - (scrollY / fadeDistance)).coerceIn(0f, 1f)
-            binding.scrollToChangelogPrompt.alpha = alpha
-            binding.scrollToChangelogPrompt.isClickable = alpha > 0.2f
-        }
-
-        binding.changelogRecyclerView.apply {
-            layoutManager = LinearLayoutManager(requireContext())
-            adapter = changelogAdapter
-        }
-
-        // Fill initial screen height so the changelog sits just below the fold
+        /* Inject changelog just below greeter */
         view.doOnLayout { rootView ->
             if (rootView.height > 0 && binding.heroContainer.layoutParams.height != rootView.height) {
                 binding.heroContainer.layoutParams = binding.heroContainer.layoutParams.apply {
                     height = rootView.height
-                }
-            }
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.changelogItems.collect { items ->
-                    changelogAdapter.submitList(items)
                 }
             }
         }
@@ -87,6 +61,32 @@ class LoginGreeterFragment : Fragment() {
         binding.changelogRecyclerView.adapter = null
         _binding = null
         super.onDestroyView()
+    }
+
+    private fun initChangelog() {
+        /* Scroll behavior setup */
+        binding.scrollToChangelogPrompt.setOnClickListener {
+            binding.greeterScrollView.smoothScrollTo(0, binding.changelogSectionTitle.top)
+        }
+        binding.greeterScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val fadeDistance = 160f
+            val alpha = (1f - (scrollY / fadeDistance)).coerceIn(0f, 1f)
+            binding.scrollToChangelogPrompt.alpha = alpha
+            binding.scrollToChangelogPrompt.isClickable = alpha > 0.2f
+        }
+
+        /* RecyclerView setup */
+        binding.changelogRecyclerView.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = changelogAdapter
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                changelogViewModel.changelogItems.collect { items ->
+                    changelogAdapter.submitList(items)
+                }
+            }
+        }
     }
 
     companion object {
