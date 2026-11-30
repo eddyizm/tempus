@@ -41,6 +41,28 @@ interface CoverArtDao {
     """)
     fun resolveHash(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): String?
 
+    /** Resolves track → cover_id → album in priority order. Returns the first matching mapping. */
+    @Query("""
+        SELECT * FROM cover_art_mapping m
+        WHERE m.server_id = :serverId
+          AND (
+            (m.entity_type = 'track'       AND m.entity_id = :trackId    AND :trackId    IS NOT NULL)
+            OR (m.entity_type = 'cover_id' AND m.entity_id = :coverArtId AND :coverArtId IS NOT NULL)
+            OR (m.entity_type = 'album'    AND m.entity_id = :albumId    AND :albumId    IS NOT NULL)
+          )
+        ORDER BY
+          CASE m.entity_type
+            WHEN 'track'    THEN 1
+            WHEN 'cover_id' THEN 2
+            WHEN 'album'    THEN 3
+          END
+        LIMIT 1
+    """)
+    fun resolveMapping(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): CoverArtMapping?
+
+    @Query("UPDATE cover_art_blob SET requested_size = :requestedSize WHERE hash = :hash")
+    fun updateRequestedSize(hash: String, requestedSize: Int)
+
     @Query("UPDATE cover_art_blob SET last_accessed_at = :ts WHERE hash = :hash")
     fun touchBlob(hash: String, ts: Long)
 
