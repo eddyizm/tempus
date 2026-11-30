@@ -2,7 +2,6 @@ package com.eddyizm.tempus.util
 
 import android.content.Context
 import com.eddyizm.tempus.R
-import kotlin.collections.iterator
 
 sealed interface ChangelogRow {
     data class VersionHeader(
@@ -26,29 +25,48 @@ sealed interface ChangelogRow {
 object ChangelogParser {
 
     private val versionHeaderRegex =
-        Regex("""^##\s+\[([^\]]+)\](?:\([^)]+\))?\s*(?:\(([^)]+)\)|-\s*(.+))?$""")
+        Regex("""^##\s+\[?([^\]\s]+)\]?(?:\([^)]+\))?\s*(?:\(([^)]+)\)|-\s*(.+))?$""")
 
     private val prSuffixRegex =
         Regex("""\s+by\s+@[\w-]+\s+in\s+https?://\S+$""")
 
-    // Matches conventional prefixes like "feat:", "fix:", "chore(i18n):", "docs:"
     private val prefixRegex =
         Regex("""^([a-zA-Z0-9_-]+(?:\([^)]+\))?):\s*(.+)$""")
 
-    private enum class GroupKind(val order: Int, val label: String) {
-        FEATURES(0, R.string.la_greeting_changelog_subtitle_features.toString()),
-        FIXES(1, R.string.la_greeting_changelog_subtitle_fixes.toString()),
-        MAINTENANCE(2, R.string.la_greeting_changelog_subtitle_maintenance.toString()),
-        OTHER(3, R.string.la_greeting_changelog_subtitle_others.toString());
+    enum class GroupKind(val order: Int) {
+        FEATURES(0),
+        FIXES(1),
+        MAINTENANCE(2),
+        OTHER(3);
+
+        fun label(context: Context): String = when (this) {
+            FEATURES -> context.getString(R.string.la_greeting_changelog_subtitle_features)
+            FIXES -> context.getString(R.string.la_greeting_changelog_subtitle_fixes)
+            MAINTENANCE -> context.getString(R.string.la_greeting_changelog_subtitle_maintenance)
+            OTHER -> context.getString(R.string.la_greeting_changelog_subtitle_others)
+        }
 
         companion object {
-            fun fromTag(tag: String?): GroupKind {
-                val baseType = tag?.substringBefore("(")?.lowercase()
+            fun fromTag(tag: String?): GroupKind? {
+                val baseType = tag?.substringBefore("(")?.lowercase() ?: return null
                 return when (baseType) {
-                    "feat", "feature" -> FEATURES
-                    "fix", "bugfix" -> FIXES
-                    "chore", "perf", "refactor", "build", "ci", "docs", "test", "style" -> MAINTENANCE
+                    "feat", "feature", "features", "added" -> FEATURES
+                    "fix", "bugfix", "fixes", "fixed" -> FIXES
+                    "chore", "perf", "refactor", "build", "ci", "docs", "test", "style",
+                    "maintenance", "changed", "removed", "deprecated" -> MAINTENANCE
                     else -> OTHER
+                }
+            }
+
+            fun fromHeading(heading: String): GroupKind? {
+                val normalized = heading.removePrefix("#").trim().lowercase()
+                return when {
+                    normalized.contains("feature") || normalized.startsWith("feat") || normalized.contains("added") -> FEATURES
+                    normalized.contains("fix") || normalized.contains("bug") -> FIXES
+                    normalized.contains("maint") || normalized.contains("chore") ||
+                            normalized.contains("refactor") || normalized.contains("doc") ||
+                            normalized.contains("changed") || normalized.contains("removed") -> MAINTENANCE
+                    else -> null
                 }
             }
         }
@@ -66,24 +84,36 @@ object ChangelogParser {
         currentVersionName: String? = null
     ): List<ChangelogRow> {
         val rawMarkdown = context.assets.open(fileName).bufferedReader().use { it.readText() }
-        return parse(rawMarkdown, currentVersionName)
+        return parse(
+            markdown = rawMarkdown,
+            currentVersionName = currentVersionName,
+            labelResolver = { group -> group.label(context) }
+        )
     }
 
-    fun parse(markdown: String, currentVersionName: String? = null): List<ChangelogRow> {
+    fun parse(
+        markdown: String,
+        currentVersionName: String? = null,
+        labelResolver: (GroupKind) -> String = { it.name }
+    ): List<ChangelogRow> {
         val rows = mutableListOf<ChangelogRow>()
+        val normalizedCurrentVersion = currentVersionName?.trim()?.removePrefix("v")?.removePrefix("V")
 
         var currentVersion: String? = null
-        var currentDate: String = ""
+        var currentDate = ""
+        var currentSectionGroup: GroupKind? = null
         var inNewContributors = false
         val currentEntries = mutableListOf<ParsedEntry>()
         var rowCounter = 0
 
         fun flushRelease() {
             val version = currentVersion ?: return
+            val cleanVersion = version.removePrefix("v").removePrefix("V")
+
             rows += ChangelogRow.VersionHeader(
-                versionName = "v$version",
+                versionName = "v$cleanVersion",
                 date = currentDate,
-                isNew = currentVersionName != null && version == currentVersionName
+                isNew = normalizedCurrentVersion != null && cleanVersion == normalizedCurrentVersion
             )
 
             val grouped = currentEntries
@@ -92,12 +122,12 @@ object ChangelogParser {
 
             for ((group, entries) in grouped) {
                 rows += ChangelogRow.CategoryHeader(
-                    id = "${version}_cat_${group.name}_${rowCounter++}",
-                    title = group.label
+                    id = "${cleanVersion}_cat_${group.name}_${rowCounter++}",
+                    title = labelResolver(group)
                 )
                 for (entry in entries) {
                     rows += ChangelogRow.ChangeBullet(
-                        id = "${version}_item_${rowCounter++}",
+                        id = "${cleanVersion}_item_${rowCounter++}",
                         categoryTag = entry.tag,
                         description = entry.description
                     )
@@ -109,42 +139,54 @@ object ChangelogParser {
 
         for (rawLine in markdown.lineSequence()) {
             val line = rawLine.trim()
-            if (line.isEmpty() || line == "# Changelog") continue
+            if (line.isEmpty() || line.startsWith("# Changelog", ignoreCase = true)) continue
 
-            // 1. Version heading: ## [4.33.0](...) (2026-11-26)
-            val versionMatch = versionHeaderRegex.matchEntire(line)
-            if (versionMatch != null) {
-                flushRelease()
-                currentVersion = versionMatch.groupValues[1]
-                currentDate = versionMatch.groupValues[2].ifEmpty { versionMatch.groupValues[3] }
-                inNewContributors = false
-                continue
+            if (line.startsWith("## ")) {
+                val versionMatch = versionHeaderRegex.matchEntire(line)
+                if (versionMatch != null) {
+                    val rawVersion = versionMatch.groupValues[1].trim()
+                    if (rawVersion.equals("unreleased", ignoreCase = true)) {
+                        flushRelease()
+                        currentVersion = null
+                        continue
+                    }
+
+                    flushRelease()
+                    currentVersion = rawVersion
+                    currentDate = versionMatch.groupValues[2].ifEmpty { versionMatch.groupValues[3] }.trim()
+                    currentSectionGroup = null
+                    inNewContributors = false
+                    continue
+                }
             }
 
-            // 2. Sub-headings inside a release (## What's Changed, ### Features, ## New Contributors, etc.)
             if (line.startsWith("#")) {
                 inNewContributors = line.contains("New Contributors", ignoreCase = true)
+                if (!inNewContributors) {
+                    currentSectionGroup = GroupKind.fromHeading(line)
+                }
                 continue
             }
 
-            // 3. Skip contributor list and Full Changelog footer
             if (inNewContributors || line.startsWith("**Full Changelog**")) {
                 continue
             }
 
-            // 4. Match BOTH "- " and "* " bullets (after .trim(), indented bullets also start with "- " or "* ")
             if ((line.startsWith("- ") || line.startsWith("* ")) && currentVersion != null) {
                 val cleanedLine = line
-                    .drop(2) // removes "- " or "* "
+                    .drop(2)
                     .replace(prSuffixRegex, "")
                     .trim()
 
                 val match = prefixRegex.matchEntire(cleanedLine)
                 val tag = match?.groupValues?.get(1)
                 val description = match?.groupValues?.get(2)?.trim() ?: cleanedLine
+                val resolvedGroup = GroupKind.fromTag(tag)
+                    ?: currentSectionGroup
+                    ?: GroupKind.OTHER
 
                 currentEntries += ParsedEntry(
-                    group = GroupKind.fromTag(tag),
+                    group = resolvedGroup,
                     tag = tag,
                     description = description
                 )
