@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.eddyizm.tempus.R
+import com.eddyizm.tempus.util.ChangelogRow
 import com.google.android.material.color.MaterialColors
 
 class ChangelogAdapter : ListAdapter<ChangelogRow, RecyclerView.ViewHolder>(DiffCallback) {

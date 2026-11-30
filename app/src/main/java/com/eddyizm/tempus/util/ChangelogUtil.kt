@@ -1,4 +1,4 @@
-package com.eddyizm.tempus.ui.changelog
+package com.eddyizm.tempus.util
 
 import android.content.Context
 import com.eddyizm.tempus.R

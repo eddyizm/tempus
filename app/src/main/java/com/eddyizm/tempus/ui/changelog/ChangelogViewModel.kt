@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.eddyizm.tempus.BuildConfig
+import com.eddyizm.tempus.util.ChangelogParser
+import com.eddyizm.tempus.util.ChangelogRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
