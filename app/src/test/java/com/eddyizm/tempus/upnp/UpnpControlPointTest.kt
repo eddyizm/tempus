@@ -353,6 +353,16 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun theTrackLengthRidesAlongInTheMetadata() {
+        // A renderer takes the length from here; the Yamaha R-N600A reports 0:00:00 without it.
+        val didl = UpnpControlPoint.didl("http://192.0.2.5/a.flac", "T", "A", "B", "audio/flac", 185)
+
+        assertTrue(didl.contains(" duration=\"0:03:05\""))
+        assertEquals(false, UpnpControlPoint.didl("http://192.0.2.5/a.flac", "T", "A", "B", "audio/flac")
+            .contains("duration="))
+    }
+
+    @Test
     fun metadataTextThatLooksLikeMarkupDoesNotBreakTheDocument() {
         val didl = UpnpControlPoint.didl("http://192.0.2.5/a.flac", "<b>Ampersand & Co</b>", "A", "B", "audio/flac")
 

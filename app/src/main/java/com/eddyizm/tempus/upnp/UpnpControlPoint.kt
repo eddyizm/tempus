@@ -425,7 +425,14 @@ open class UpnpControlPoint(
         // Empty metadata is legal and several renderers then show nothing, so always send a real item.
         // DLNA.ORG_OP=01 declares byte range support. A wildcard there and the LG C1 drops a seek.
         @JvmStatic
-        fun didl(url: String, title: String, artist: String, album: String, mimeType: String): String =
+        fun didl(
+            url: String,
+            title: String,
+            artist: String,
+            album: String,
+            mimeType: String,
+            durationSeconds: Int = 0
+        ): String =
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\"" +
                 " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"" +
                 " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
@@ -434,9 +441,16 @@ open class UpnpControlPoint(
                 "<upnp:artist>${escape(artist)}</upnp:artist>" +
                 "<upnp:album>${escape(album)}</upnp:album>" +
                 "<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:${escape(mimeType)}:DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\">" +
-                "${escape(url)}</res>" +
+                "<res protocolInfo=\"http-get:*:${escape(mimeType)}:DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\"" +
+                (if (durationSeconds > 0) " duration=\"${clock(durationSeconds)}\"" else "") +
+                ">${escape(url)}</res>" +
                 "</item></DIDL-Lite>"
+
+        // res@duration is H:MM:SS, the length a renderer reads from the metadata.
+        private fun clock(seconds: Int): String {
+            val rest = seconds % 3600
+            return "${seconds / 3600}:${(rest / 60).toString().padStart(2, '0')}:${(rest % 60).toString().padStart(2, '0')}"
+        }
 
         /** Stream URLs carry credentials as query parameters, and those ampersands are escaped twice. */
         @JvmStatic

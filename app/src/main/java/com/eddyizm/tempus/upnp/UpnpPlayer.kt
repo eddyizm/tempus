@@ -578,6 +578,9 @@ class UpnpPlayer(
         rendererStarted = false
         pollsBeforeStart = 0
         playedHighWaterMs = 0
+        // A renderer may report no length at all, as the Yamaha R-N600A did, so the server's
+        // own length is what keeps the total time and the bar usable.
+        durationUs = serverLengthUs()
         playbackState = Player.STATE_BUFFERING
         invalidateLater()
 
@@ -732,6 +735,12 @@ class UpnpPlayer(
     private fun serverLengthMs(): Long =
         (currentEntry()?.item?.mediaMetadata?.extras?.getInt("duration", 0) ?: 0).toLong() * 1000L
 
+    /** The item's own length, or unset when the server gave none or it is a live stream. */
+    private fun serverLengthUs(): Long {
+        if (isStation(currentEntry())) return C.TIME_UNSET
+        return serverLengthMs().takeIf { it > 0 }?.times(1000) ?: C.TIME_UNSET
+    }
+
     // TrackURI is the URL the renderer actually has open, and it drifts when it advances on its own.
     private fun followRenderer(trackUri: String?, playedMs: Long, lengthMs: Long, endMs: Long): Boolean {
         if (trackUri.isNullOrBlank() || trackUri == urlOf(currentEntry())) return false
@@ -755,7 +764,7 @@ class UpnpPlayer(
         if (actual >= 0) {
             rendererAdvancedItself = countsAsPlayed(playedMs, lengthMs)
             index = actual
-            durationUs = C.TIME_UNSET
+            durationUs = serverLengthUs()
             rendererStarted = false
             pollsBeforeStart = 0
             stoppedAtEndPolls = 0
@@ -1010,7 +1019,9 @@ class UpnpPlayer(
             metadata.title?.toString().orEmpty(),
             metadata.artist?.toString().orEmpty(),
             metadata.albumTitle?.toString().orEmpty(),
-            "*"
+            "*",
+            // The track length a renderer reads from the metadata.
+            metadata.extras?.getInt("duration", 0) ?: 0
         )
     }
 
