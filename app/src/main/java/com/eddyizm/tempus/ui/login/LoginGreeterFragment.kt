@@ -12,8 +12,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.eddyizm.tempus.databinding.FragmentLoginGreeterBinding
-import com.eddyizm.tempus.ui.changelog.ChangelogAdapter
-import com.eddyizm.tempus.ui.changelog.ChangelogViewModel
+import com.eddyizm.tempus.ui.adapter.ChangelogAdapter
+import com.eddyizm.tempus.viewmodel.ChangelogViewModel
 import kotlinx.coroutines.launch
 
 private const val ARG_SINGLE_PAGE_MODE = "single_page_mode"

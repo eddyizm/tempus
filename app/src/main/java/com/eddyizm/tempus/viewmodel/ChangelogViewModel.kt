@@ -1,4 +1,4 @@
-package com.eddyizm.tempus.ui.changelog
+package com.eddyizm.tempus.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel

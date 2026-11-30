@@ -1,4 +1,4 @@
-package com.eddyizm.tempus.ui.changelog
+package com.eddyizm.tempus.ui.adapter
 
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
