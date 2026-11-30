@@ -30,5 +30,6 @@ public class CustomGlideModule extends AppGlideModule {
     public void registerComponents(@NonNull Context context, @NonNull Glide glide, @NonNull Registry registry) {
         registry.replace(String.class, InputStream.class, new IPv6StringLoader.Factory());
         registry.prepend(Uri.class, InputStream.class, new IPv6StringLoader.UriFactory());
+        registry.prepend(CoverArtRequest.class, InputStream.class, new CoverArtModelLoader.Factory(context));
     }
 }

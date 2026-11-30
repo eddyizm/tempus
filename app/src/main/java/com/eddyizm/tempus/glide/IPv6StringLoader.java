@@ -106,7 +106,7 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
         }
     }
 
-    private static OkHttpClient buildClient() {
+    public static OkHttpClient buildClient() {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectTimeout(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
