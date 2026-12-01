@@ -2,6 +2,7 @@ package com.eddyizm.tempus.repository
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import androidx.media3.common.util.UnstableApi
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.database.AppDatabase
 import com.eddyizm.tempus.database.dao.CoverArtDao
@@ -308,6 +309,7 @@ class CoverArtCacheManager(
         }
 
         @JvmStatic
+        @androidx.annotation.OptIn(UnstableApi::class)
         fun getInstance(context: Context): CoverArtCacheManager {
             return instance ?: synchronized(this) {
                 instance ?: CoverArtCacheManager(

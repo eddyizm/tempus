@@ -107,7 +107,7 @@ fun NowPlayingArtworkPager(
                 .clip(RoundedCornerShape(cornerRadius)),
             contentAlignment = Alignment.Center
         ) {
-            SongArtwork(coverArtId = null, title = null)
+            SongArtwork(trackId = null, albumId = null, coverArtId = null, title = null)
         }
         return
     }
@@ -147,7 +147,12 @@ fun NowPlayingArtworkPager(
                 RadioArtwork(artworkUri = radioArtworkUri, coverArtId = radioCoverArtId)
             } else {
                 val song = queue.getOrNull(page)
-                SongArtwork(coverArtId = song?.coverArtId, title = song?.title)
+                SongArtwork(
+                    trackId = song?.id,
+                    albumId = song?.albumId,
+                    coverArtId = song?.coverArtId,
+                    title = song?.title
+                )
             }
         }
     }
@@ -156,6 +161,8 @@ fun NowPlayingArtworkPager(
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun SongArtwork(
+    trackId: String?,
+    albumId: String?,
     coverArtId: String?,
     title: String?
 ) {
@@ -170,9 +177,15 @@ private fun SongArtwork(
     }
 
     val dataSaving = rememberDataSavingMode()
+    val model = CustomGlideRequest.createModel(
+        trackId,
+        albumId,
+        coverArtId,
+        Preferences.getImageSize()
+    )
 
     GlideImage(
-        model = CustomGlideRequest.createUrl(coverArtId, Preferences.getImageSize()),
+        model = model,
         contentDescription = title,
         modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,

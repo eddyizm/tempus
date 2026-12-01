@@ -267,7 +267,7 @@ public final class AppShortcuts {
             try {
                 Bitmap cover = Glide.with(context)
                         .asBitmap()
-                        .load(CustomGlideRequest.createUrl(item.getCoverArtId(), ICON_VISIBLE_SIZE))
+                        .load(CustomGlideRequest.createModel(item.getCoverArtId(), ICON_VISIBLE_SIZE))
                         .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY)
                         .onlyRetrieveFromCache(Preferences.isDataSavingMode())
                         .centerCrop()
