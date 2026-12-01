@@ -578,8 +578,7 @@ class UpnpPlayer(
         rendererStarted = false
         pollsBeforeStart = 0
         playedHighWaterMs = 0
-        // A renderer may report no length at all, as the Yamaha R-N600A did, so the server's
-        // own length is what keeps the total time and the bar usable.
+        // The Yamaha R-N600A reports no length, so the server's own length keeps the total time usable.
         durationUs = serverLengthUs()
         playbackState = Player.STATE_BUFFERING
         invalidateLater()
@@ -1020,7 +1019,6 @@ class UpnpPlayer(
             metadata.artist?.toString().orEmpty(),
             metadata.albumTitle?.toString().orEmpty(),
             "*",
-            // The track length a renderer reads from the metadata.
             metadata.extras?.getInt("duration", 0) ?: 0
         )
     }

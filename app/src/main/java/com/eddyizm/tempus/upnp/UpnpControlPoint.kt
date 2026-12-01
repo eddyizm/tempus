@@ -353,16 +353,10 @@ open class UpnpControlPoint(
             return out
         }
 
-        /**
-         * Escapes only the ampersands that are not already part of an entity or character reference.
-         * Only reached for a reply that did not parse, so a well-formed reply is never rewritten.
-         */
+        /** Escapes only the ampersands that are not already part of an entity or character reference. */
         @JvmStatic
         fun escapeUnescapedAmpersands(xml: String): String = UNESCAPED_AMPERSAND.replace(xml, "&amp;")
 
-        // `&amp;` stays, `&id=` becomes `&amp;id=`.
-        // Not context-aware: a bare & inside CDATA would be escaped too, but such a reply parses
-        // before this runs, so it never gets here.
         private val UNESCAPED_AMPERSAND = Regex("""&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)""")
 
         private fun parseDocumentElement(xml: String): Element =
@@ -446,7 +440,7 @@ open class UpnpControlPoint(
                 ">${escape(url)}</res>" +
                 "</item></DIDL-Lite>"
 
-        // res@duration is H:MM:SS, the length a renderer reads from the metadata.
+        /** Formats [seconds] as the H:MM:SS res@duration value. */
         private fun clock(seconds: Int): String {
             val rest = seconds % 3600
             return "${seconds / 3600}:${(rest / 60).toString().padStart(2, '0')}:${(rest % 60).toString().padStart(2, '0')}"
