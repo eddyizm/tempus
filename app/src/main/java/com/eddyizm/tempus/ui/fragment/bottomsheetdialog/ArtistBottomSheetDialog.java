@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ToggleButton;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.MediaItem;
@@ -59,6 +60,8 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
 
     private View downloadAllRow;
     private View removeAllRow;
+    private List<Child> currentArtistTracks = Collections.emptyList();
+    private List<MediaItem> currentArtistMediaItems = Collections.emptyList();
 
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
 
@@ -102,6 +105,14 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
         super.onStop();
     }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (artist != null) {
+            MappingUtil.observeExternalAudioRefresh(getViewLifecycleOwner(), this::updateDownloadRowsVisibility);
+        }
+    }
+
     // TODO Use the viewmodel as a conduit and avoid direct calls
     private void withSongs(BiConsumer<MainActivity, List<Child>> action) {
         MainActivity activity = (MainActivity) getActivity();
@@ -130,7 +141,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             artistBottomSheetViewModel.setFavorite(requireContext());
         });
 
-        TextView playRadio = view.findViewById(R.id.play_radio_text_view);
+        View playRadio = view.findViewById(R.id.instant_mix_row);
         playRadio.setOnClickListener(v -> {
             MainActivity activity = (MainActivity) getActivity();
             if (activity == null) return;
@@ -173,10 +184,9 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             activity.setBottomSheetInPeek(true);
         }));
 
-        view.findViewById(R.id.play_next_row).setOnClickListener(v -> withSongs((activity, songs) -> {
-            MediaManager.enqueue(activity.getMediaBrowserListenableFuture(), songs, true);
-            activity.setBottomSheetInPeek(true);
-        }));
+        View playNext = view.findViewById(R.id.play_next_row);
+        View addToQueue = view.findViewById(R.id.add_to_queue_row);
+        View addToPlaylist = view.findViewById(R.id.add_to_playlist_row);
 
         view.findViewById(R.id.add_to_queue_row).setOnClickListener(v -> withSongs((activity, songs) -> {
             MediaManager.enqueue(activity.getMediaBrowserListenableFuture(), songs, false);
@@ -192,51 +202,28 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             dialog.show(activity.getSupportFragmentManager(), null);
         }));
 
-
         downloadAllRow = view.findViewById(R.id.download_all_row);
-        downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) -> {
-            if (Preferences.getDownloadDirectoryUri() == null) {
-                List<MediaItem> mediaItems = MappingUtil.mapDownloads(songs);
-                List<Download> downloads = songs.stream().map(Download::new).collect(Collectors.toList());
-                DownloadUtil.getDownloadTracker(requireContext()).download(mediaItems, downloads);
-            } else {
-                songs.forEach(child -> ExternalAudioWriter.downloadToUserDirectory(requireContext(), child));
-            }
-        }));
+        downloadAllRow.setOnClickListener(v -> {
+            ArtistDownload.start(requireContext(), artist.getId());
+            dismissBottomSheet();
+        });
 
         removeAllRow = view.findViewById(R.id.remove_all_row);
         artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), songs -> {
-            currentAlbumTracks = songs != null ? songs : Collections.emptyList();
-            currentAlbumMediaItems = MappingUtil.mapDownloads(currentAlbumTracks);
+            currentArtistTracks = songs != null ? songs : Collections.emptyList();
+            currentArtistMediaItems = MappingUtil.mapDownloads(currentArtistTracks);
 
             removeAllRow.setOnClickListener(v -> {
                 if (Preferences.getDownloadDirectoryUri() == null) {
-                    List<Download> downloads = currentAlbumTracks.stream().map(Download::new).collect(Collectors.toList());
-                    DownloadUtil.getDownloadTracker(requireContext()).remove(currentAlbumMediaItems, downloads);
+                    List<Download> downloads = currentArtistTracks.stream().map(Download::new).collect(Collectors.toList());
+                    DownloadUtil.getDownloadTracker(requireContext()).remove(currentArtistMediaItems, downloads);
                 } else {
-                    currentAlbumTracks.forEach(ExternalAudioReader::delete);
+                    currentArtistTracks.forEach(ExternalAudioReader::delete);
                 }
                 dismissBottomSheet();
             });
             updateDownloadRowsVisibility();
         });
-
-        TextView playRandom = view.findViewById(R.id.play_random_text_view);
-        playRandom.setOnClickListener(v -> {
-            ArtistRepository artistRepository = new ArtistRepository();
-            artistRepository.getRandomSong(artist, 50).observe(getViewLifecycleOwner(), songs -> {
-                MusicUtil.ratingFilter(songs);
-                if (!songs.isEmpty()) {
-                    MediaManager.startQueue(mediaBrowserListenableFuture, songs, 0);
-                    ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
-                }
-                dismissBottomSheet();
-            });
-        });
-
-        TextView playNext = view.findViewById(R.id.play_next_text_view);
-        TextView addToQueue = view.findViewById(R.id.add_to_queue_text_view);
-        TextView addToPlaylist = view.findViewById(R.id.add_to_playlist_text_view);
 
         // Helper to restore UI state after loading completes or fails
         Runnable restoreButtons = () -> {
@@ -334,12 +321,6 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
 
             artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), observer);
         });
-
-        TextView downloadAll = view.findViewById(R.id.download_all_text_view);
-        downloadAll.setOnClickListener(v -> {
-            ArtistDownload.start(requireContext(), artist.getId());
-            dismissBottomSheet();
-        });
     }
 
     @Override
@@ -358,18 +339,19 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
         updateRemoveAllVisibility();
         updateDownloadAllVisibility();
     }
+
     private void updateDownloadAllVisibility() {
         if (downloadAllRow == null) {
             return;
         }
 
-        if (currentAlbumTracks == null || currentAlbumTracks.isEmpty()) {
+        if (currentArtistTracks == null || currentArtistTracks.isEmpty()) {
             downloadAllRow.setVisibility(View.GONE);
             return;
         }
 
         if (Preferences.getDownloadDirectoryUri() == null) {
-            List<MediaItem> mediaItems = currentAlbumMediaItems;
+            List<MediaItem> mediaItems = currentArtistMediaItems;
             if (mediaItems == null || mediaItems.isEmpty()) {
                 downloadAllRow.setVisibility(View.GONE);
             } else if (DownloadUtil.getDownloadTracker(requireContext()).areDownloaded(mediaItems)) {
@@ -378,7 +360,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
                 downloadAllRow.setVisibility(View.VISIBLE);
             }
         } else {
-            boolean allLocal = currentAlbumTracks.stream().allMatch(song -> ExternalAudioReader.getUri(song) != null);
+            boolean allLocal = currentArtistTracks.stream().allMatch(song -> ExternalAudioReader.getUri(song) != null);
             downloadAllRow.setVisibility(allLocal ? View.GONE : View.VISIBLE);
         }
     }
@@ -388,13 +370,13 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             return;
         }
 
-        if (currentAlbumTracks == null || currentAlbumTracks.isEmpty()) {
+        if (currentArtistTracks == null || currentArtistTracks.isEmpty()) {
             removeAllRow.setVisibility(View.GONE);
             return;
         }
 
         if (Preferences.getDownloadDirectoryUri() == null) {
-            List<MediaItem> mediaItems = currentAlbumMediaItems;
+            List<MediaItem> mediaItems = currentArtistMediaItems;
             if (mediaItems == null || mediaItems.isEmpty()) {
                 removeAllRow.setVisibility(View.GONE);
             } else if (DownloadUtil.getDownloadTracker(requireContext()).areDownloaded(mediaItems)) {
@@ -403,7 +385,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
                 removeAllRow.setVisibility(View.GONE);
             }
         } else {
-            boolean hasLocal = currentAlbumTracks.stream().anyMatch(song -> ExternalAudioReader.getUri(song) != null);
+            boolean hasLocal = currentArtistTracks.stream().anyMatch(song -> ExternalAudioReader.getUri(song) != null);
             removeAllRow.setVisibility(hasLocal ? View.VISIBLE : View.GONE);
         }
     }
