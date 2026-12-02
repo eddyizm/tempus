@@ -37,6 +37,7 @@ import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 import com.eddyizm.tempus.util.Constants;
+import com.eddyizm.tempus.util.ArtistDownload;
 import com.eddyizm.tempus.util.DownloadUtil;
 import com.eddyizm.tempus.util.ExternalAudioReader;
 import com.eddyizm.tempus.util.ExternalAudioWriter;
@@ -332,6 +333,12 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             };
 
             artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), observer);
+        });
+
+        TextView downloadAll = view.findViewById(R.id.download_all_text_view);
+        downloadAll.setOnClickListener(v -> {
+            ArtistDownload.start(requireContext(), artist.getId());
+            dismissBottomSheet();
         });
     }
 
