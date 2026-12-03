@@ -142,21 +142,9 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         downloadAllRow = view.findViewById(R.id.download_all_row);
         removeAllRow = view.findViewById(R.id.remove_all_row);
 
-        downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) -> {
-            if (Preferences.getDownloadDirectoryUri() == null) {
-                DownloadUtil.getDownloadTracker(activity).download(
-                        MappingUtil.mapDownloads(songs),
-                        songs.stream().map(child -> {
-                            Download toDownload = new Download(child);
-                            toDownload.setPlaylistId(playlist.getId());
-                            toDownload.setPlaylistName(playlist.getName());
-                            return toDownload;
-                        }).collect(Collectors.toList())
-                );
-            } else {
-                songs.forEach(child -> ExternalAudioWriter.downloadToUserDirectory(activity, child, playlist.getId(), playlist.getName()));
-            }
-        }));
+        downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) ->
+                DownloadUtil.downloadMissingWithToast(activity, songs, playlist.getId(), playlist.getName())
+        ));
 
         LiveDataUtils.observePlaylistSongsOnce(getViewLifecycleOwner(), playlist.getId(), songs -> {
             currentTracks = songs != null ? songs : Collections.emptyList();
