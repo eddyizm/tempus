@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -54,10 +55,12 @@ import com.eddyizm.tempus.interfaces.DialogClickCallback;
 import com.eddyizm.tempus.interfaces.ScanCallback;
 import com.eddyizm.tempus.equalizer.EqualizerManager;
 import com.eddyizm.tempus.equalizer.ParametricProfile;
+import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.service.DownloaderService;
 import com.eddyizm.tempus.service.MediaService;
 import com.eddyizm.tempus.ui.activity.MainActivity;
 import com.eddyizm.tempus.ui.dialog.AppShortcutDialogs;
+import com.eddyizm.tempus.ui.dialog.ClearCoverArtCacheDialog;
 import com.eddyizm.tempus.ui.dialog.DeleteDownloadStorageDialog;
 import com.eddyizm.tempus.ui.dialog.DownloadStorageDialog;
 import com.eddyizm.tempus.ui.dialog.StarredAlbumSyncDialog;
@@ -76,6 +79,7 @@ import com.eddyizm.tempus.viewmodel.MainViewModel;
 import com.eddyizm.tempus.viewmodel.SettingViewModel;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -86,6 +90,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @OptIn(markerClass = UnstableApi.class)
 public class SettingsContainerFragment extends PreferenceFragmentCompat {
@@ -108,6 +114,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private static final String STATE_PENDING_EQUALIZER_RELOAD = "pending_equalizer_reload";
 
     private static final long SCAN_STATUS_POLL_INTERVAL_MS = 2000;
+    private static final ExecutorService COVER_ART_STATS_EXECUTOR = Executors.newSingleThreadExecutor();
     private final Handler scanStatusHandler = new Handler(Looper.getMainLooper());
 
     private static final String STATE_EXPANDED_CATEGORIES = "expanded_categories";
@@ -134,6 +141,12 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         }
 
         super.onCreate(savedInstanceState);
+
+        getChildFragmentManager().setFragmentResultListener(
+                ClearCoverArtCacheDialog.REQUEST_KEY,
+                this,
+                (requestKey, result) -> updateCoverArtCacheSummary()
+        );
 
         equalizerResultLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -214,6 +227,8 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionSetSongPreloadBuffer();
         actionSetDownloadDirectory();
         actionDeleteDownloadStorage();
+        actionClearCoverArtCache();
+        updateCoverArtCacheSummary();
         actionKeepScreenOn();
         actionAutoDownloadLyrics();
         actionMiniPlayerHeart();
@@ -918,6 +933,63 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
             dialog.show(activity.getSupportFragmentManager(), null);
             return true;
         });
+    }
+
+    private void actionClearCoverArtCache() {
+        Preference pref = findPreference("clear_cover_art_cache");
+        if (pref == null) {
+            return;
+        }
+        pref.setOnPreferenceClickListener(preference -> {
+            new ClearCoverArtCacheDialog().show(getChildFragmentManager(), null);
+            return true;
+        });
+    }
+
+    private void updateCoverArtCacheSummary() {
+        Preference pref = findPreference("clear_cover_art_cache");
+        if (pref == null || getContext() == null) {
+            return;
+        }
+        Context appContext = requireContext().getApplicationContext();
+        COVER_ART_STATS_EXECUTOR.execute(() -> {
+            CoverArtCacheManager.CacheStats stats = CoverArtCacheManager.getInstance(appContext).getStats();
+            long glideBytes = calculateDirectorySize(new File(appContext.getCacheDir(), "cache"));
+            String unpinnedText = Formatter.formatShortFileSize(appContext, stats.getUnpinnedBytes());
+            String pinnedText = Formatter.formatShortFileSize(appContext, stats.getPinnedBytes());
+            String glideText = Formatter.formatShortFileSize(appContext, glideBytes);
+            scanStatusHandler.post(() -> {
+                if (!isAdded()) {
+                    return;
+                }
+                Preference currentPref = findPreference("clear_cover_art_cache");
+                if (currentPref != null) {
+                    currentPref.setSummary(getString(
+                            R.string.settings_clear_cover_art_cache_summary_stats,
+                            unpinnedText,
+                            pinnedText,
+                            glideText));
+                }
+            });
+        });
+    }
+
+    private static long calculateDirectorySize(File dir) {
+        if (dir == null || !dir.exists()) {
+            return 0L;
+        }
+        if (dir.isFile()) {
+            return dir.length();
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (File child : children) {
+            total += calculateDirectorySize(child);
+        }
+        return total;
     }
 
     private void actionMiniPlayerHeart() {

@@ -97,6 +97,12 @@
     <string name="battery_optimization_positive_button">Disable</string>
     <string name="bottom_sheet_generating_instant_mix">Generating instant mix...</string>
     <string name="bottom_sheet_problem_generating_instant_mix">Could not retrieve tracks from subsonic server.</string>
+    <string name="clear_cover_art_cache_dialog_negative_button">Cancel</string>
+    <string name="clear_cover_art_cache_dialog_positive_button">Clear</string>
+    <string name="clear_cover_art_cache_dialog_title">Clear cover art cache</string>
+    <string name="clear_cover_art_cache_option_glide">Legacy Glide image cache</string>
+    <string name="clear_cover_art_cache_option_pinned">Pinned (offline download) cover art</string>
+    <string name="clear_cover_art_cache_option_unpinned">Unpinned experimental cover art</string>
     <string name="connection_alert_dialog_negative_button">Cancel</string>
     <string name="connection_alert_dialog_neutral_button">Enable data saver</string>
     <string name="connection_alert_dialog_positive_button">OK</string>
@@ -505,6 +511,7 @@
     <string name="settings_experimental_cover_art_cache_summary">Save cover art as local files, keyed by album. Artwork stays available offline after downloading tracks.</string>
     <string name="settings_clear_cover_art_cache_title">Clear cover art cache</string>
     <string name="settings_clear_cover_art_cache_summary">Remove cached cover art files</string>
+    <string name="settings_clear_cover_art_cache_summary_stats">Unpinned: %1$s · Pinned: %2$s · Glide: %3$s</string>
     <string name="settings_system_equalizer_summary">Adjust audio settings</string>
     <string name="settings_system_equalizer_title">System equalizer</string>
     <string name="settings_github_link">https://github.com/eddyizm/tempus</string>
