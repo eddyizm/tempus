@@ -102,6 +102,7 @@
     <string name="connection_alert_dialog_summary">Dostęp do serwera Subsonic na połaczeniach innych niż Wi-Fi został ograniczony. Aby zapobiec ponownemu pojawieniu się tej informacji, wyłącz sprawdzanie połączenia w ustawieniach aplikacji.</string>
     <string name="connection_alert_dialog_title">Nie połączono z Wi-Fi</string>
     <string name="content_description_shuffle_button">Odtwarzanie losowe</string>
+	<string name="content_description_add_to_queue_button">Dodaj do kolejki</string>
 	<string name="content_description_more_options">Więcej opcji</string>
     <string name="delete_download_storage_dialog_negative_button">Anuluj</string>
     <string name="delete_download_storage_dialog_positive_button">Kontynuuj</string>
@@ -244,8 +245,8 @@
     <string name="home_title_starred_tracks_see_all_button">Zobacz wszystkie</string>
     <string name="home_title_top_songs">Twoje top piosenki</string>
     <string name="home_option_reorganize">Zmiana układu</string>
-    <string name="label_dot_separator" translatable="false">•</string>
-    <string name="label_placeholder" translatable="false">--</string>
+    <string name="library_title_all_songs">Wszystkie piosenki</string>
+    <string name="library_title_all_songs_open">Przeglądaj wszystkie piosenki na tym serwerze</string>
     <string name="library_title_album">Albumy</string>
     <string name="library_title_album_see_all_button">Zobacz wszystkie</string>
     <string name="library_title_artist">Wykonawcy</string>
@@ -286,6 +287,7 @@
 	<string name="settings_search_hint">Szukaj w ustawieniach</string>
     <string name="menu_settings_button">Ustawienia</string>
     <string name="menu_sort_artist">Wykonawca</string>
+	<string name="menu_sort_album">Album</string>
     <string name="menu_sort_name">Nazwa</string>
     <string name="menu_sort_random">Losowo</string>
 	<string name="menu_sort_album_count">Liczba albumów</string>
@@ -708,6 +710,9 @@
     <string name="song_bottom_sheet_undo">Cofnij</string>
     <string name="song_bottom_sheet_undo_failure">Nie udało się odłożyć piosenki na miejsce</string>
     <string name="song_bottom_sheet_share">Udostępnij</string>
+	<string name="song_list_page_added_to_queue">Dodane do kolejki</string>
+    <string name="song_list_page_all">Wszystkie piosenki</string>
+    <string name="song_list_page_all_empty">Nie znaleziono piosenek. Twój serwer może nie obsługiwać wyświetlenia listy wszystkich piosenek przy użyciu pustego wyszukania.</string>
     <string name="song_list_page_downloaded">Pobrane</string>
     <string name="song_list_page_most_played">Najczęściej odtwarzane utwory</string>
     <string name="song_list_page_recently_added">Utwory dodane ostatnio</string>
@@ -821,8 +826,9 @@
 	<string name="search_all_songs_loading">Getting wszystkich piosenek ...</string>
     <string name="search_all_songs">Wszystkie %1$s piosenek</string>
     <string name="search_all_songs_play">Odtwórz %1$s</string>
+	<string name="nav_drawer_all_songs">Wszystkie piosenki</string>
 	<string name="nav_drawer_index">Indeks</string>
-	    <string name="sleep_timer_dialog_title">Wyłącznik czasowy</string>
+	<string name="sleep_timer_dialog_title">Wyłącznik czasowy</string>
     <string name="sleep_timer_dialog_active_message">Wyłącznik włączony — pozostało %1$s</string>
     <string name="sleep_timer_dialog_cancel_timer">Anuluj wyłączanie</string>
     <string name="sleep_timer_dialog_close">Zamknij</string>
