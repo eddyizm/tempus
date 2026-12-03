@@ -585,6 +585,11 @@
     <string name="settings_sync_starred_tracks_for_offline_use_summary">有効にすると、お気に入りトラックがオフライン利用のためにダウンロードされます。</string>
     <string name="settings_sync_starred_tracks_for_offline_use_title">お気に入りトラックのオフライン向け同期</string>
     <string name="settings_permissions">アプリの権限</string>
+    <string name="settings_backups">バックアップ</string>
+    <string name="settings_exported">設定をエクスポートしました</string>
+    <string name="settings_export_failed">設定ファイルを保存できませんでした</string>
+    <string name="settings_imported">%d 件の設定をインポートしました</string>
+    <string name="settings_import_invalid">Tempusの設定ファイルではありません</string>
     <string name="settings_network_playback_title">ネットワーク再生</string>
     <string name="settings_upnp_title">UPnP/DLNAレンダラー</string>
     <string name="settings_upnp_summary">ネットワーク上のUPnP/DLNAレンダラーを探して再生します。キャスト先の選択画面を開いている間だけ検索します。</string>
@@ -810,10 +815,12 @@
     <string name="player_overflow_menu_add_to_playlist">プレイリストに追加</string>
     <string name="la_tab_greeter">ようこそ</string>
     <string name="la_tab_permission">権限</string>
+    <string name="la_tab_backup">バックアップ</string>
     <string name="la_tab_themes">テーマ</string>
     <string name="la_tab_server">サーバー</string>
     <string name="la_appbar_greeter_title">アプリについて</string>
     <string name="la_appbar_permission_title">権限の管理</string>
+    <string name="la_appbar_backup_title">バックアップの管理</string>
     <string name="la_appbar_themes_title">テーマエディター</string>
     <string name="la_appbar_server_title">サーバーエディター</string>
     <string name="la_greeting_description">Tempusへようこそ。TempusはAndroid向けネイティブアプリとして開発されたオープンソースのSubsonicクライアントです。</string>
@@ -873,6 +880,20 @@
     <string name="la_perms_access_local_network_description">同じLAN上にある他のデバイスにアクセスするために必要です。</string>
     <string name="la_perms_nearby_devices_title">付近のデバイス</string>
     <string name="la_perms_nearby_devices_description">UPnPやChromecastで他のデバイスを検出するために必要です。</string>
+    <string name="la_backups_section_manual_title">手動バックアップ</string>
+    <string name="la_backups_section_manual_description">アプリの設定をファイルにエクスポートするか、以前のバックアップからインポートします。ログイン情報は含まれません。</string>
+    <string name="la_backups_section_manual_button_export">エクスポート</string>
+    <string name="la_backups_section_manual_button_import">インポート</string>
+    <string name="la_backups_section_storage_title">保存先ディレクトリ</string>
+    <string name="la_backups_section_storage_description">バックアップファイルの現在の保存先となるローカルフォルダーです。</string>
+    <string name="la_backups_section_storage_placeholder">/storage/emulated/0/Tempus/Backups</string>
+    <string name="la_backups_section_automatic_title">自動バックアップ</string>
+    <string name="la_backups_section_automatic_description">バックグラウンドで設定を自動的にバックアップします。</string>
+    <string name="la_backups_section_automatic_switch">定期バックアップを有効にする</string>
+    <string name="la_backups_section_automatic_dropdown_title">定期バックアップ頻度</string>
+    <string name="la_backups_section_automatic_dropdown_item_hourly">1時間ごと</string>
+    <string name="la_backups_section_automatic_dropdown_item_daily">1日ごと</string>
+    <string name="la_backups_section_automatic_dropdown_item_weekly">1週間ごと</string>
     <string name="la_button_advanced_editor">サーバーエディターを開く</string>
     <string name="hello_blank_fragment">空のフラグメント</string>
 </resources>
