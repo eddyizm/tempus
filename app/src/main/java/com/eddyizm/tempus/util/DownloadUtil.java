@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
 import androidx.annotation.VisibleForTesting;
@@ -27,9 +28,11 @@ import androidx.media3.exoplayer.offline.DownloadManager;
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper;
 import androidx.media3.exoplayer.scheduler.Requirements;
 
+import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.subsonic.models.Child;
+import com.eddyizm.tempus.subsonic.utils.CacheUtil;
 
 import java.io.File;
 import java.net.CookieHandler;
@@ -410,6 +413,31 @@ public final class DownloadUtil {
         }
     }
 
+    public static void downloadMissingWithToast(Context context, List<Child> songs, String playlistId, String playlistName) {
+        Context appContext = context.getApplicationContext();
+        downloadMissing(appContext, songs, playlistId, playlistName, queued -> showQueuedToast(appContext, queued));
+    }
+
+    public static void showQueuedToast(Context context, int queued) {
+        Context appContext = context.getApplicationContext();
+        String message;
+        if (queued > 0 && waitsForNetwork(appContext)) {
+            message = appContext.getResources().getQuantityString(R.plurals.artist_download_waiting_for_network, queued, queued);
+        } else if (queued > 0) {
+            message = appContext.getResources().getQuantityString(R.plurals.songs_download_started, queued, queued);
+        } else if (queued == 0) {
+            message = appContext.getString(R.string.artist_download_already_downloaded);
+        } else {
+            message = appContext.getString(R.string.artist_download_not_started);
+        }
+        Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private static boolean waitsForNetwork(Context context) {
+        return !CacheUtil.isConnected() && Preferences.getDownloadDirectoryUri() == null
+                && (getDownloadManager(context).getNotMetRequirements()
+                & (Requirements.NETWORK | Requirements.NETWORK_UNMETERED)) != 0;
+    }
     public static Notification buildGroupSummaryNotification(Context context, String channelId, String groupId, int icon, String title) {
         return new NotificationCompat.Builder(context, channelId)
                 .setContentTitle(title)
