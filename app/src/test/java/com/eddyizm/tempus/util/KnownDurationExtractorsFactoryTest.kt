@@ -1,5 +1,6 @@
 package com.eddyizm.tempus.util
 
+import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
@@ -44,7 +45,7 @@ class KnownDurationExtractorsFactoryTest {
         private val fake = FakeExtractor(seekMap)
         private val output = RecordingOutput()
         private val extractor = KnownDurationExtractorsFactory({ arrayOf(fake) }, songUs)
-            .createExtractors().single().also { it.init(output) }
+            .createExtractors(mock<Uri>(), emptyMap()).single().also { it.init(output) }
         val seekMaps get() = output.seekMaps
 
         fun breakConnection() {
