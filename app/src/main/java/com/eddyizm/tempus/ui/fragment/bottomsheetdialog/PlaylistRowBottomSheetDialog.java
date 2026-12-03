@@ -8,10 +8,13 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ToggleButton;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
 import androidx.navigation.fragment.NavHostFragment;
 
@@ -19,6 +22,7 @@ import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.PlaylistRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.service.MediaManager;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.Playlist;
@@ -27,7 +31,9 @@ import com.eddyizm.tempus.ui.dialog.PlaylistEditorDialog;
 import com.eddyizm.tempus.util.AppShortcuts;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.DownloadUtil;
+import com.eddyizm.tempus.util.ExternalAudioReader;
 import com.eddyizm.tempus.util.ExternalAudioWriter;
+import com.eddyizm.tempus.util.FavoriteRegistry;
 import com.eddyizm.tempus.util.LiveDataUtils;
 import com.eddyizm.tempus.util.MappingUtil;
 import com.eddyizm.tempus.util.MusicUtil;
@@ -47,6 +53,10 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
 
     private Playlist playlist;
     private AlertDialog deleteDialog;
+    private View downloadAllRow;
+    private View removeAllRow;
+    private List<Child> currentTracks = Collections.emptyList();
+    private List<MediaItem> currentMediaItems = Collections.emptyList();
 
     @Nullable
     @Override
@@ -64,6 +74,14 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         return view;
     }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (playlist != null) {
+            MappingUtil.observeExternalAudioRefresh(getViewLifecycleOwner(), this::updateDownloadRowsVisibility);
+        }
+    }
+
     private void init(View view) {
         ImageView coverPlaylist = view.findViewById(R.id.playlist_cover_image_view);
 
@@ -75,6 +93,23 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         TextView titlePlaylist = view.findViewById(R.id.playlist_title_text_view);
         titlePlaylist.setText(playlist.getName());
         titlePlaylist.setSelected(true);
+
+        ToggleButton favoriteToggle = view.findViewById(R.id.button_favorite);
+
+        playlistRepository.getPinnedPlaylists().observe(getViewLifecycleOwner(), pinned -> {
+            boolean isPinned = pinned != null && pinned.stream()
+                    .anyMatch(each -> each.getPlaylistId().equals(playlist.getId()));
+            favoriteToggle.setChecked(isPinned);
+        });
+
+        favoriteToggle.setOnClickListener(v -> {
+            playlistRepository.insertIfAbsent(playlist);
+            if (favoriteToggle.isChecked()) {
+                playlistRepository.pin(playlist.getId());
+            } else {
+                playlistRepository.unpin(playlist.getId());
+            }
+        });
 
         TextView countPlaylist = view.findViewById(R.id.playlist_count_text_view);
         countPlaylist.setText(view.getContext().getString(R.string.playlist_counted_tracks, playlist.getSongCount(), MusicUtil.getReadableDurationString(playlist.getDuration(), false)));
@@ -104,7 +139,10 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
             Toast.makeText(activity, R.string.playlist_added_to_queue, Toast.LENGTH_SHORT).show();
         }));
 
-        view.findViewById(R.id.download_all_row).setOnClickListener(v -> withSongs((activity, songs) -> {
+        downloadAllRow = view.findViewById(R.id.download_all_row);
+        removeAllRow = view.findViewById(R.id.remove_all_row);
+
+        downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) -> {
             if (Preferences.getDownloadDirectoryUri() == null) {
                 DownloadUtil.getDownloadTracker(activity).download(
                         MappingUtil.mapDownloads(songs),
@@ -120,6 +158,27 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
             }
         }));
 
+        LiveDataUtils.observePlaylistSongsOnce(getViewLifecycleOwner(), playlist.getId(), songs -> {
+            currentTracks = songs != null ? songs : Collections.emptyList();
+            currentMediaItems = MappingUtil.mapDownloads(currentTracks);
+
+            removeAllRow.setOnClickListener(v -> {
+                if (Preferences.getDownloadDirectoryUri() == null) {
+                    List<Download> downloads = currentTracks.stream().map(child -> {
+                        Download d = new Download(child);
+                        d.setPlaylistId(playlist.getId());
+                        d.setPlaylistName(playlist.getName());
+                        return d;
+                    }).collect(Collectors.toList());
+                    DownloadUtil.getDownloadTracker(requireContext()).remove(currentMediaItems, downloads);
+                } else {
+                    currentTracks.forEach(ExternalAudioReader::delete);
+                }
+                dismiss();
+            });
+            updateDownloadRowsVisibility();
+        });
+
         view.findViewById(R.id.edit_playlist_row).setOnClickListener(v -> {
             NavHostFragment.findNavController(this).navigate(R.id.playlistEditorFragment, playlistBundle());
             dismiss();
@@ -131,19 +190,6 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
             dialog.show(requireActivity().getSupportFragmentManager(), null);
             dismiss();
         });
-
-        View pin = view.findViewById(R.id.pin_row);
-        View unpin = view.findViewById(R.id.unpin_row);
-
-        playlistRepository.getPinnedPlaylists().observe(getViewLifecycleOwner(), pinned -> {
-            boolean isPinned = pinned.stream().anyMatch(each -> each.getPlaylistId().equals(playlist.getId()));
-
-            pin.setVisibility(isPinned ? View.GONE : View.VISIBLE);
-            unpin.setVisibility(isPinned ? View.VISIBLE : View.GONE);
-        });
-
-        pin.setOnClickListener(v -> setPinned(true));
-        unpin.setOnClickListener(v -> setPinned(false));
 
         view.findViewById(R.id.delete_row).setOnClickListener(v -> deleteDialog = new MaterialAlertDialogBuilder(requireActivity())
                 .setTitle(R.string.playlist_editor_dialog_neutral_button)
@@ -200,15 +246,48 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         deleteDialog = null;
     }
 
-    private void setPinned(boolean isNowPinned) {
-        playlistRepository.insertIfAbsent(playlist);
+    private void updateDownloadRowsVisibility() {
+        updateRemoveAllVisibility();
+        updateDownloadAllVisibility();
+    }
 
-        if (isNowPinned) {
-            playlistRepository.pin(playlist.getId());
-        } else {
-            playlistRepository.unpin(playlist.getId());
+    private void updateDownloadAllVisibility() {
+        if (downloadAllRow == null) {
+            return;
         }
 
-        dismiss();
+        if (currentTracks == null || currentTracks.isEmpty()) {
+            downloadAllRow.setVisibility(View.GONE);
+            return;
+        }
+
+        if (Preferences.getDownloadDirectoryUri() == null) {
+            DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+            boolean allDownloaded = currentTracks.stream().allMatch(song -> manager.isDownloaded(song.getId()));
+            downloadAllRow.setVisibility(allDownloaded ? View.GONE : View.VISIBLE);
+        } else {
+            boolean allLocal = currentTracks.stream().allMatch(song -> ExternalAudioReader.getUri(song) != null);
+            downloadAllRow.setVisibility(allLocal ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void updateRemoveAllVisibility() {
+        if (removeAllRow == null) {
+            return;
+        }
+
+        if (currentTracks == null || currentTracks.isEmpty()) {
+            removeAllRow.setVisibility(View.GONE);
+            return;
+        }
+
+        if (Preferences.getDownloadDirectoryUri() == null) {
+            DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+            boolean anyDownloaded = currentTracks.stream().anyMatch(song -> manager.isDownloaded(song.getId()));
+            removeAllRow.setVisibility(anyDownloaded ? View.VISIBLE : View.GONE);
+        } else {
+            boolean hasLocal = currentTracks.stream().anyMatch(song -> ExternalAudioReader.getUri(song) != null);
+            removeAllRow.setVisibility(hasLocal ? View.VISIBLE : View.GONE);
+        }
     }
 }
