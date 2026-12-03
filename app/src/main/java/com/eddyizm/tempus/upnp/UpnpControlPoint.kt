@@ -397,6 +397,31 @@ open class UpnpControlPoint(
             }
         }
 
+        /** What the renderer will be sent: the transcoding asked for in the URL, else the file's own type. */
+        @JvmStatic
+        fun mimeTypeFor(url: String, contentType: String?, suffix: String?): String {
+            val format = Regex("[?&]format=([^&]+)").find(url)?.groupValues?.get(1)?.lowercase()
+            if (format != null && format != "raw") return mimeTypeOfFormat(format) ?: "*"
+
+            val type = contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            return when {
+                type == "audio/x-flac" -> "audio/flac"
+                type.startsWith("audio/") || type == "application/ogg" -> type
+                else -> mimeTypeOfFormat(suffix?.lowercase().orEmpty()) ?: "*"
+            }
+        }
+
+        private fun mimeTypeOfFormat(format: String): String? = when (format) {
+            "mp3" -> "audio/mpeg"
+            "flac" -> "audio/flac"
+            "m4a", "mp4", "aac", "alac" -> "audio/mp4"
+            "ogg", "oga", "opus" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "aif", "aiff" -> "audio/aiff"
+            "wma" -> "audio/x-ms-wma"
+            else -> null
+        }
+
         // Empty metadata is legal and several renderers then show nothing, so always send a real item.
         // DLNA.ORG_OP=01 declares byte range support. A wildcard there and the LG C1 drops a seek.
         @JvmStatic
