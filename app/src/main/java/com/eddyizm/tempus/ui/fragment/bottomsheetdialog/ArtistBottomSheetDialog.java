@@ -25,6 +25,7 @@ import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.ArtistRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.service.MediaManager;
 import com.eddyizm.tempus.service.MediaService;
 import com.eddyizm.tempus.subsonic.models.ArtistID3;
@@ -351,14 +352,9 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
         }
 
         if (Preferences.getDownloadDirectoryUri() == null) {
-            List<MediaItem> mediaItems = currentArtistMediaItems;
-            if (mediaItems == null || mediaItems.isEmpty()) {
-                downloadAllRow.setVisibility(View.GONE);
-            } else if (DownloadUtil.getDownloadTracker(requireContext()).areDownloaded(mediaItems)) {
-                downloadAllRow.setVisibility(View.GONE);
-            } else {
-                downloadAllRow.setVisibility(View.VISIBLE);
-            }
+            DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+            boolean allDownloaded = currentArtistTracks.stream().allMatch(song -> manager.isDownloaded(song.getId()));
+            downloadAllRow.setVisibility(allDownloaded ? View.GONE : View.VISIBLE);
         } else {
             boolean allLocal = currentArtistTracks.stream().allMatch(song -> ExternalAudioReader.getUri(song) != null);
             downloadAllRow.setVisibility(allLocal ? View.GONE : View.VISIBLE);
@@ -376,14 +372,9 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
         }
 
         if (Preferences.getDownloadDirectoryUri() == null) {
-            List<MediaItem> mediaItems = currentArtistMediaItems;
-            if (mediaItems == null || mediaItems.isEmpty()) {
-                removeAllRow.setVisibility(View.GONE);
-            } else if (DownloadUtil.getDownloadTracker(requireContext()).areDownloaded(mediaItems)) {
-                removeAllRow.setVisibility(View.VISIBLE);
-            } else {
-                removeAllRow.setVisibility(View.GONE);
-            }
+            DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+            boolean anyDownloaded = currentArtistTracks.stream().anyMatch(song -> manager.isDownloaded(song.getId()));
+            removeAllRow.setVisibility(anyDownloaded ? View.VISIBLE : View.GONE);
         } else {
             boolean hasLocal = currentArtistTracks.stream().anyMatch(song -> ExternalAudioReader.getUri(song) != null);
             removeAllRow.setVisibility(hasLocal ? View.VISIBLE : View.GONE);
