@@ -33,6 +33,7 @@ import com.eddyizm.tempus.subsonic.models.AlbumID3;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.ui.activity.MainActivity;
 import com.eddyizm.tempus.ui.dialog.PlaylistChooserDialog;
+import com.eddyizm.tempus.ui.dialog.RatingDialog;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.DownloadUtil;
 import com.eddyizm.tempus.util.MappingUtil;
@@ -204,6 +205,17 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             dialog.show(activity.getSupportFragmentManager(), null);
         }));
 
+        View rate = view.findViewById(R.id.rate_row);
+        rate.setOnClickListener(v -> {
+            Bundle bundle = new Bundle();
+            bundle.putParcelable(Constants.ALBUM_OBJECT, album);
+
+            RatingDialog dialog = new RatingDialog();
+            dialog.setArguments(bundle);
+            dialog.show(requireActivity().getSupportFragmentManager(), null);
+
+            dismissBottomSheet();
+        });
 
         downloadAllRow = view.findViewById(R.id.download_all_row);
         downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) ->

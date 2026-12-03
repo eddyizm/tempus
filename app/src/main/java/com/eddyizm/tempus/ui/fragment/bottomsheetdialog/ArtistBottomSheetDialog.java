@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
+import com.eddyizm.tempus.ui.dialog.RatingDialog;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.ArtistDownload;
 import com.eddyizm.tempus.util.DownloadUtil;
@@ -202,6 +203,18 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             dialog.setArguments(bundle);
             dialog.show(activity.getSupportFragmentManager(), null);
         }));
+
+        View rate = view.findViewById(R.id.rate_row);
+        rate.setOnClickListener(v -> {
+            Bundle bundle = new Bundle();
+            bundle.putParcelable(Constants.ARTIST_OBJECT, artist);
+
+            RatingDialog dialog = new RatingDialog();
+            dialog.setArguments(bundle);
+            dialog.show(requireActivity().getSupportFragmentManager(), null);
+
+            dismissBottomSheet();
+        });
 
         downloadAllRow = view.findViewById(R.id.download_all_row);
         downloadAllRow.setOnClickListener(v -> {

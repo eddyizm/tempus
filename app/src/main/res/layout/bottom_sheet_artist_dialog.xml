@@ -157,6 +157,21 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/rate_row"
+            style="@style/BottomSheetIconRow">
+
+            <ImageView
+                style="@style/BottomSheetIconRowIcon"
+                android:src="@drawable/ic_star" />
+
+            <TextView
+                style="@style/LabelMedium"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/song_bottom_sheet_rate" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/download_all_row"
             style="@style/BottomSheetIconRow"
             android:visibility="gone">
