@@ -60,8 +60,8 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
     private SongBottomSheetViewModel songBottomSheetViewModel;
     private Child song;
 
-    private TextView downloadButton;
-    private TextView removeButton;
+    private View downloadButton;
+    private View removeButton;
     private ChipGroup assetLinkChipGroup;
     private Chip songLinkChip;
     private Chip albumLinkChip;
@@ -155,7 +155,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
             return true;
         });
 
-        TextView playRadio = view.findViewById(R.id.play_radio_text_view);
+        View playRadio = view.findViewById(R.id.instant_mix_row);
         playRadio.setOnClickListener(v -> {
             MainActivity activity = (MainActivity) getActivity();
             if (activity == null) return;
@@ -189,21 +189,21 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
             });
         });
 
-        TextView playNext = view.findViewById(R.id.play_next_text_view);
+        View playNext = view.findViewById(R.id.play_next_row);
         playNext.setOnClickListener(v -> {
             MediaManager.enqueue(mediaBrowserListenableFuture, song, true);
             ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
             dismissBottomSheet();
         });
 
-        TextView addToQueue = view.findViewById(R.id.add_to_queue_text_view);
+        View addToQueue = view.findViewById(R.id.add_to_queue_row);
         addToQueue.setOnClickListener(v -> {
             MediaManager.enqueue(mediaBrowserListenableFuture, song, false);
             ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
             dismissBottomSheet();
         });
 
-        TextView rate = view.findViewById(R.id.rate_text_view);
+        View rate = view.findViewById(R.id.rate_row);
         rate.setOnClickListener(v -> {
             Bundle bundle = new Bundle();
             bundle.putParcelable(Constants.TRACK_OBJECT, song);
@@ -220,24 +220,18 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
         String playlistName = args != null ? args.getString(Constants.PLAYLIST_NAME) : null;
         int itemPosition = args != null ? args.getInt(Constants.ITEM_POSITION, -1) : -1;
 
-        downloadButton = view.findViewById(R.id.download_text_view);
+        downloadButton = view.findViewById(R.id.download_row);
         downloadButton.setOnClickListener(v -> {
-            if (Preferences.getDownloadDirectoryUri() == null) {
-                Download download = new Download(song);
-                download.setPlaylistId(playlistId);
-                download.setPlaylistName(playlistName);
-
-                DownloadUtil.getDownloadTracker(requireContext()).download(
-                        MappingUtil.mapDownload(song),
-                        download
-                );
-            } else {
-                ExternalAudioWriter.downloadToUserDirectory(requireContext(), song, playlistId, playlistName);
-            }
+            DownloadUtil.downloadMissingWithToast(
+                    requireContext(),
+                    Collections.singletonList(song),
+                    playlistId,
+                    playlistName
+            );
             dismissBottomSheet();
         });
 
-        removeButton = view.findViewById(R.id.remove_text_view);
+        removeButton = view.findViewById(R.id.remove_row);
         removeButton.setOnClickListener(v -> {
             if (Preferences.getDownloadDirectoryUri() == null) {
                 DownloadUtil.getDownloadTracker(requireContext()).remove(
@@ -252,58 +246,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
 
         updateDownloadButtons();
 
-        TextView removeFromPlaylist = view.findViewById(R.id.remove_from_playlist_text_view);
-        if (playlistId != null && itemPosition != -1) {
-            removeFromPlaylist.setVisibility(View.VISIBLE);
-            removeFromPlaylist.setOnClickListener(v -> {
-                // Locals, so the callbacks below hold the song and the activity and not this
-                // dismissed sheet until the answers come.
-                Child song = this.song;
-                MainActivity activity = (MainActivity) requireActivity();
-                // Dismissed now, not on the response, so a rotation while the request is out
-                // cannot bring the sheet back holding an index the server has already moved
-                // past. Every callback below shows on the activity, whose binding is nulled
-                // once it is destroyed. The page's view model owns the remove and the undo,
-                // because the page's list has to drop the row at once and one write runs at a
-                // time.
-                dismissBottomSheet();
-                PlaylistPageViewModel pageViewModel = new ViewModelProvider(activity).get(PlaylistPageViewModel.class);
-                pageViewModel.removeSong(playlistId, itemPosition, new PlaylistRepository.AddToPlaylistCallback() {
-                    @Override
-                    public void onSuccess() {
-                        if (activity.bind == null) return;
-                        // The page refetches on the repository trigger after the undo lands, as
-                        // it does after the remove.
-                        Snackbar.make(activity.bind.playerBottomSheet, R.string.playlist_chooser_dialog_toast_remove_success, Snackbar.LENGTH_LONG)
-                                .setAnchorView(activity.getSnackbarAnchor())
-                                .setAction(R.string.song_bottom_sheet_undo, a -> pageViewModel.restoreSong(playlistId, song, itemPosition, new PlaylistRepository.PlaylistActionCallback() {
-                                    @Override
-                                    public void onSuccess() {
-                                    }
-
-                                    @Override
-                                    public void onFailure() {
-                                        if (activity.bind == null) return;
-                                        Toast.makeText(activity, R.string.song_bottom_sheet_undo_failure, Toast.LENGTH_SHORT).show();
-                                    }
-                                }))
-                                .show();
-                    }
-
-                    @Override
-                    public void onFailure() {
-                        if (activity.bind == null) return;
-                        Toast.makeText(activity, R.string.playlist_chooser_dialog_toast_remove_failure, Toast.LENGTH_SHORT).show();
-                    }
-
-                    @Override
-                    public void onAllSkipped() {
-                    }
-                });
-            });
-        }
-
-        TextView addToPlaylist = view.findViewById(R.id.add_to_playlist_text_view);
+        View addToPlaylist = view.findViewById(R.id.add_to_playlist_row);
         addToPlaylist.setOnClickListener(v -> {
             Bundle bundle = new Bundle();
             bundle.putParcelableArrayList(Constants.TRACKS_OBJECT, new ArrayList<>(Collections.singletonList(song)));
@@ -315,7 +258,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
             dismissBottomSheet();
         });
 
-        TextView goToAlbum = view.findViewById(R.id.go_to_album_text_view);
+        View goToAlbum = view.findViewById(R.id.go_to_album_row);
         goToAlbum.setOnClickListener(v -> songBottomSheetViewModel.getAlbum().observe(getViewLifecycleOwner(), album -> {
             if (album != null) {
                 Bundle bundle = new Bundle();
@@ -329,7 +272,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
 
         goToAlbum.setVisibility(songBottomSheetViewModel.getSong().getAlbumId() != null ? View.VISIBLE : View.GONE);
 
-        TextView goToArtist = view.findViewById(R.id.go_to_artist_text_view);
+        View goToArtist = view.findViewById(R.id.go_to_artist_row);
         goToArtist.setOnClickListener(v -> songBottomSheetViewModel.getArtist().observe(getViewLifecycleOwner(), artist -> {
             if (artist != null) {
                 Bundle bundle = new Bundle();
@@ -343,7 +286,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
 
         goToArtist.setVisibility(songBottomSheetViewModel.getSong().getArtistId() != null ? View.VISIBLE : View.GONE);
 
-        TextView share = view.findViewById(R.id.share_text_view);
+        View share = view.findViewById(R.id.share_row);
         share.setOnClickListener(v -> songBottomSheetViewModel.shareTrack().observe(getViewLifecycleOwner(), sharedTrack -> {
             if (sharedTrack != null) {
                 ClipboardManager clipboardManager = (ClipboardManager) requireActivity().getSystemService(Context.CLIPBOARD_SERVICE);
