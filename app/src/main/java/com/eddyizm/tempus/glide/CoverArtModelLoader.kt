@@ -91,6 +91,7 @@ class CoverArtModelLoader(
                                     albumId = model.albumId,
                                     coverArtId = coverId,
                                     requestedSize = model.size,
+                                    pinned = model.pinOnCache,
                                 )
                             }
                             if (saved != null) {
@@ -138,6 +139,7 @@ class CoverArtModelLoader(
                             albumId = model.albumId,
                             coverArtId = coverId,
                             requestedSize = model.size,
+                            pinned = model.pinOnCache,
                         )
                     }
                     if (saved != null) {

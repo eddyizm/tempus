@@ -232,10 +232,30 @@ class CoverArtCacheManager(
         return true
     }
 
-    /** Unpins a blob if no external reference holds it, then enforces unpinned LRU budget. */
+    fun resolveHashes(serverId: String, trackId: String?, albumId: String?, coverArtId: String?): List<String> {
+        return dao.resolveHashes(serverId, trackId, coverArtId, albumId)
+    }
+
+    /** Unpins a blob and enforces the unpinned LRU budget. */
     fun unpin(hash: String) {
+        unpinIfNoDownloadReferences(hash, hasRemainingDownloadReference = false)
+    }
+
+    /** Keeps a shared download blob pinned until its last completed download is removed. */
+    fun unpinIfNoDownloadReferences(hash: String, hasRemainingDownloadReference: Boolean) {
+        if (hasRemainingDownloadReference) return
         synchronized(writeLock) {
             dao.setPinned(hash, false)
+            pruneUnpinnedToMaxBytesLocked()
+        }
+    }
+
+    /** Releases all download pins without deleting mappings or cached files directly. */
+    fun unpinAll() {
+        synchronized(writeLock) {
+            for (hash in dao.getAllPinnedHashes()) {
+                dao.setPinned(hash, false)
+            }
             pruneUnpinnedToMaxBytesLocked()
         }
     }

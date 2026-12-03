@@ -121,6 +121,22 @@ class EmbeddedArtworkExtractorTest {
         override fun resolveHash(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): String? =
             resolveMapping(serverId, trackId, coverArtId, albumId)?.artHash
 
+        override fun resolveHashes(
+            serverId: String,
+            trackId: String?,
+            coverArtId: String?,
+            albumId: String?,
+        ): List<String> = mappings.values
+            .filter { mapping ->
+                mapping.serverId == serverId && (
+                    (mapping.entityType == CoverArtMapping.TYPE_TRACK && mapping.entityId == trackId) ||
+                        (mapping.entityType == CoverArtMapping.TYPE_COVER_ID && mapping.entityId == coverArtId) ||
+                        (mapping.entityType == CoverArtMapping.TYPE_ALBUM && mapping.entityId == albumId)
+                    )
+            }
+            .map { it.artHash }
+            .distinct()
+
         override fun resolveMapping(
             serverId: String,
             trackId: String?,

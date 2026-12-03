@@ -238,6 +238,53 @@ class CoverArtCacheManagerTest {
         assertTrue(dao.mappings.isEmpty())
     }
 
+    @Test
+    fun unpinIfNoDownloadReferences_preservesSharedPinAndUnpinsUnusedArt() {
+        val manager = createManager()
+        manager.putFromBytes(
+            serverId = "s1",
+            bytes = "shared-art".toByteArray(),
+            source = CoverArtMapping.SOURCE_NETWORK,
+            trackId = "t1",
+            albumId = "a1",
+            coverArtId = "c1",
+            pinned = true,
+        )
+        val hash = manager.resolveHashes("s1", "t1", "a1", "c1").first()
+
+        manager.unpinIfNoDownloadReferences(hash, hasRemainingDownloadReference = true)
+        assertTrue(dao.blobs.getValue(hash).isPinned)
+
+        manager.unpinIfNoDownloadReferences(hash, hasRemainingDownloadReference = false)
+        assertFalse(dao.blobs.getValue(hash).isPinned)
+    }
+
+    @Test
+    fun resolveHashes_returnsTrackCoverIdAndAlbumReferences() {
+        val manager = createManager()
+        val trackArt = manager.putFromBytes(
+            serverId = "s1",
+            bytes = "track-art".toByteArray(),
+            source = CoverArtMapping.SOURCE_NETWORK,
+            trackId = "t1",
+            albumId = "a1",
+            coverArtId = "c1",
+        )!!
+        val otherTrackArt = manager.putFromBytes(
+            serverId = "s1",
+            bytes = "other-track-art".toByteArray(),
+            source = CoverArtMapping.SOURCE_NETWORK,
+            trackId = "t2",
+            albumId = "a1",
+            coverArtId = "c2",
+        )!!
+
+        val hashes = manager.resolveHashes("s1", "t2", "a1", "c2")
+
+        assertTrue(hashes.contains(trackArt.name))
+        assertTrue(hashes.contains(otherTrackArt.name))
+    }
+
     private class FakeCoverArtDao : CoverArtDao {
         val blobs = linkedMapOf<String, CoverArtBlob>()
         val mappings = linkedMapOf<Triple<String, String, String>, CoverArtMapping>()
@@ -258,6 +305,24 @@ class CoverArtCacheManagerTest {
 
         override fun resolveHash(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): String? {
             return resolveMapping(serverId, trackId, coverArtId, albumId)?.artHash
+        }
+
+        override fun resolveHashes(
+            serverId: String,
+            trackId: String?,
+            coverArtId: String?,
+            albumId: String?,
+        ): List<String> {
+            return mappings.values
+                .filter { mapping ->
+                    mapping.serverId == serverId && (
+                        (mapping.entityType == CoverArtMapping.TYPE_TRACK && mapping.entityId == trackId) ||
+                            (mapping.entityType == CoverArtMapping.TYPE_COVER_ID && mapping.entityId == coverArtId) ||
+                            (mapping.entityType == CoverArtMapping.TYPE_ALBUM && mapping.entityId == albumId)
+                        )
+                }
+                .map { it.artHash }
+                .distinct()
         }
 
         override fun resolveMapping(

@@ -16,6 +16,7 @@ import androidx.media3.common.MediaItem;
 
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.DownloadRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.service.DownloadProgressState;
 import com.eddyizm.tempus.subsonic.models.Child;
 
@@ -278,6 +279,7 @@ public class ExternalAudioWriter {
                     recordDownload(child, existingFile.getUri(), playlistId, playlistName, mimeType,
                             extensionDetected ? extension : null, mediaUri.toString(), localLength);
                     ExternalAudioReader.refreshCacheAsync();
+                    DownloaderManager.cacheCompletedExternalCoverArt(context, child, existingFile.getUri());
                     DownloadProgressState.getInstance().onSkipped(context);
                     return;
                 } else {
@@ -294,6 +296,7 @@ public class ExternalAudioWriter {
             }
 
             Uri targetUri = targetFile.getUri();
+            long total = 0;
             try (InputStream in = openInputStream(context, mediaUri, scheme, connection, sourceFile);
                  OutputStream out = context.getContentResolver().openOutputStream(targetUri)) {
                 if (out == null) {
@@ -305,7 +308,6 @@ public class ExternalAudioWriter {
 
                 byte[] buffer = new byte[BUFFER_SIZE];
                 int len;
-                long total = 0;
                 long lastProgressMs = 0;
                 while ((len = in.read(buffer)) != -1) {
                     out.write(buffer, 0, len);
@@ -331,13 +333,14 @@ public class ExternalAudioWriter {
                     DownloadProgressState.getInstance().onFailed(context);
                     return;
                 }
-
-                ExternalDownloadMetadataStore.recordSize(metadataKey, total);
-                recordDownload(child, targetUri, playlistId, playlistName, mimeType,
-                        extensionDetected ? extension : null, mediaUri.toString(), total);
-                DownloadProgressState.getInstance().onSuccess(context);
-                ExternalAudioReader.refreshCacheAsync();
             }
+
+            ExternalDownloadMetadataStore.recordSize(metadataKey, total);
+            recordDownload(child, targetUri, playlistId, playlistName, mimeType,
+                    extensionDetected ? extension : null, mediaUri.toString(), total);
+            DownloadProgressState.getInstance().onSuccess(context);
+            ExternalAudioReader.refreshCacheAsync();
+            DownloaderManager.cacheCompletedExternalCoverArt(context, child, targetUri);
         } catch (Exception e) {
             if (targetFile != null) {
                 targetFile.delete();

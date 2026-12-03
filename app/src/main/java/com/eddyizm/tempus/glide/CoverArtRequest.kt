@@ -8,6 +8,7 @@ data class CoverArtRequest @JvmOverloads constructor(
     val albumId: String? = null,
     val coverArtId: String? = null,
     val size: Int = -1,
+    val pinOnCache: Boolean = false,
 ) {
     fun hasAnyId(): Boolean = trackId != null || albumId != null || coverArtId != null
 

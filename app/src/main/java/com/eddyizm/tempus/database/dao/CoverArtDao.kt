@@ -41,6 +41,17 @@ interface CoverArtDao {
     """)
     fun resolveHash(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): String?
 
+    @Query("""
+        SELECT DISTINCT m.art_hash FROM cover_art_mapping m
+        WHERE m.server_id = :serverId
+          AND (
+            (m.entity_type = 'track' AND m.entity_id = :trackId AND :trackId IS NOT NULL)
+            OR (m.entity_type = 'cover_id' AND m.entity_id = :coverArtId AND :coverArtId IS NOT NULL)
+            OR (m.entity_type = 'album' AND m.entity_id = :albumId AND :albumId IS NOT NULL)
+          )
+    """)
+    fun resolveHashes(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): List<String>
+
     /** Resolves track → cover_id → album in priority order. Returns the first matching mapping. */
     @Query("""
         SELECT * FROM cover_art_mapping m

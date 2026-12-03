@@ -3,13 +3,15 @@ package com.eddyizm.tempus.service;
 import static androidx.media3.common.util.Assertions.checkNotNull;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.util.Log;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.common.util.Log;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.RenderersFactory;
@@ -22,16 +24,30 @@ import androidx.media3.exoplayer.offline.DownloadRequest;
 import androidx.media3.exoplayer.offline.DownloadService;
 import androidx.media3.exoplayer.offline.WritableDownloadIndex;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.FutureTarget;
+import com.eddyizm.tempus.glide.CoverArtRequest;
+import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.repository.DownloadRepository;
+import com.eddyizm.tempus.subsonic.models.Child;
+import com.eddyizm.tempus.subsonic.utils.CacheUtil;
 import com.eddyizm.tempus.util.DownloadUtil;
+import com.eddyizm.tempus.util.EmbeddedArtworkExtractor;
 import com.eddyizm.tempus.util.MusicUtil;
+import com.eddyizm.tempus.util.Preferences;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @UnstableApi
@@ -45,7 +61,9 @@ public class DownloaderManager {
     private static final ConcurrentMap<String, Download> downloads = new ConcurrentHashMap<>();
     // Handed to the service and not yet finished, the map above only learns of a download once it completes.
     private static final Set<String> requested = ConcurrentHashMap.newKeySet();
+    private static final Set<String> removedCoverArtTracks = ConcurrentHashMap.newKeySet();
     private static final AtomicInteger removalGeneration = new AtomicInteger();
+    private static final ExecutorService COVER_ART_EXECUTOR = Executors.newSingleThreadExecutor();
 
     public DownloaderManager(Context context, DataSource.Factory dataSourceFactory, DownloadManager downloadManager) {
         this.context = context.getApplicationContext();
@@ -95,6 +113,7 @@ public class DownloaderManager {
         download.setDownloadUri(mediaItem.requestMetadata.mediaUri.toString());
         // Marked before the send so a completion racing this call cannot leave the id behind.
         DownloadRequest request = buildDownloadRequest(mediaItem);
+        removedCoverArtTracks.remove(mediaItem.mediaId);
         requested.add(mediaItem.mediaId);
         insertDatabase(download);
         return request;
@@ -159,15 +178,27 @@ public class DownloaderManager {
     }
 
     public void remove(MediaItem mediaItem, com.eddyizm.tempus.model.Download download) {
+        removeCoverArtPinsForDownloads(context, Collections.singletonList(download));
         DownloadService.sendRemoveDownload(context, DownloaderService.class, buildDownloadRequest(mediaItem).id, false);
         deleteDatabase(download.getId());
         downloads.remove(download.getId());
     }
 
     public void remove(List<MediaItem> mediaItems, List<com.eddyizm.tempus.model.Download> downloads) {
+        List<com.eddyizm.tempus.model.Download> removed = new ArrayList<>();
         for (int counter = 0; counter < mediaItems.size(); counter++) {
-            remove(mediaItems.get(counter), downloads.get(counter));
+            MediaItem mediaItem = mediaItems.get(counter);
+            com.eddyizm.tempus.model.Download download = downloads.get(counter);
+            removed.add(download);
+            DownloadService.sendRemoveDownload(
+                    context,
+                    DownloaderService.class,
+                    buildDownloadRequest(mediaItem).id,
+                    false);
+            deleteDatabase(download.getId());
+            DownloaderManager.downloads.remove(download.getId());
         }
+        removeCoverArtPinsForDownloads(context, removed);
     }
 
     /**
@@ -181,10 +212,13 @@ public class DownloaderManager {
 
     public void removeAll() {
         removalGeneration.incrementAndGet();
+        removedCoverArtTracks.addAll(downloads.keySet());
+        removedCoverArtTracks.addAll(requested);
         requested.clear();
         DownloadService.sendRemoveAllDownloads(context, DownloaderService.class, false);
         deleteAllDatabase();
         DownloadUtil.eraseDownloadFolder(context);
+        unpinAllDownloadedCoverArt(context);
     }
 
     private void loadDownloads() {
@@ -214,6 +248,235 @@ public class DownloaderManager {
         getDownloadRepository().updateCompleted(download.request.id, download.getBytesDownloaded());
         downloads.put(download.request.id, download);
         requested.remove(download.request.id);
+    }
+
+    public static void cacheCompletedCoverArt(Context context, String mediaId) {
+        if (context == null || TextUtils.isEmpty(mediaId)
+                || removedCoverArtTracks.contains(mediaId)
+                || !Preferences.isExperimentalCoverArtCacheEnabled()) {
+            return;
+        }
+
+        Context appContext = context.getApplicationContext();
+        try {
+            COVER_ART_EXECUTOR.execute(() -> {
+                if (!removedCoverArtTracks.contains(mediaId)) {
+                    processCompletedCoverArt(appContext, mediaId);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Unable to schedule cover art caching for " + mediaId, e);
+        }
+    }
+
+    public static void cacheCompletedExternalCoverArt(Context context, Child track, Uri audioUri) {
+        if (context == null || track == null || TextUtils.isEmpty(track.getId()) || audioUri == null) {
+            return;
+        }
+
+        removedCoverArtTracks.remove(track.getId());
+        if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
+            return;
+        }
+
+        Context appContext = context.getApplicationContext();
+        try {
+            COVER_ART_EXECUTOR.execute(() -> {
+                if (!removedCoverArtTracks.contains(track.getId())) {
+                    processCompletedCoverArt(appContext, track, audioUri);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Unable to schedule cover art caching for " + track.getId(), e);
+        }
+    }
+
+    private static void processCompletedCoverArt(Context context, String mediaId) {
+        if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
+            return;
+        }
+
+        com.eddyizm.tempus.model.Download track = getDownloadRepository().getDownload(mediaId);
+        if (track == null) {
+            Log.w(TAG, "Unable to cache cover art for " + mediaId + ": download metadata not found");
+            return;
+        }
+
+        processCompletedCoverArt(context, track, null);
+    }
+
+    private static void processCompletedCoverArt(Context context, Child track, @Nullable Uri audioUri) {
+        if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
+            return;
+        }
+
+        String mediaId = track.getId();
+        String serverId = Preferences.getServerId();
+        if (serverId == null) {
+            Log.w(TAG, "Unable to cache cover art for " + mediaId + ": no active server");
+            return;
+        }
+
+        CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
+        String coverArtId = track.getCoverArtId();
+        String albumId = track.getAlbumId();
+        int imageSize = Preferences.getImageSize();
+        boolean allowStaleForOffline = Preferences.isDataSavingMode() || !CacheUtil.isConnected();
+        File cachedFile = cacheManager.resolveLocalFile(
+                serverId,
+                track.getId(),
+                albumId,
+                coverArtId,
+                imageSize,
+                allowStaleForOffline);
+        if (cachedFile != null) {
+            pinCompletedCoverArt(cacheManager, serverId, track, albumId, coverArtId);
+            return;
+        }
+
+        if (TextUtils.isEmpty(coverArtId)) {
+            File embedded = cacheEmbeddedCoverArt(context, cacheManager, serverId, track, audioUri);
+            if (embedded != null) {
+                pinCompletedCoverArt(cacheManager, serverId, track, albumId, coverArtId);
+            }
+            return;
+        }
+
+        FutureTarget<File> target = null;
+        try {
+            CoverArtRequest request = new CoverArtRequest(
+                    serverId,
+                    track.getId(),
+                    albumId,
+                    coverArtId,
+                    imageSize,
+                    false);
+            target = Glide.with(context)
+                    .asFile()
+                    .load(request)
+                    .submit();
+            File file = target.get();
+            if (file == null || !file.isFile()) {
+                throw new IOException("Glide returned no cover art file");
+            }
+            pinCompletedCoverArt(cacheManager, serverId, track, albumId, coverArtId);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "Interrupted while caching cover art for " + mediaId, e);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not cache cover art for " + mediaId + "; trying embedded artwork", e);
+            File embedded = cacheEmbeddedCoverArt(context, cacheManager, serverId, track, audioUri);
+            if (embedded != null) {
+                pinCompletedCoverArt(cacheManager, serverId, track, albumId, coverArtId);
+            }
+        } finally {
+            if (target != null) {
+                Glide.with(context).clear(target);
+            }
+        }
+    }
+
+    private static File cacheEmbeddedCoverArt(
+            Context context,
+            CoverArtCacheManager cacheManager,
+            String serverId,
+            Child track,
+            @Nullable Uri audioUri) {
+        EmbeddedArtworkExtractor extractor = EmbeddedArtworkExtractor.getDefault();
+        File file = audioUri == null
+                ? extractor.extractAndCache(context, cacheManager, serverId, track, false)
+                : extractor.extractAndCache(context, cacheManager, serverId, track, false, audioUri);
+        if (file == null) {
+            Log.d(TAG, "No embedded cover art available for " + track.getId());
+        }
+        return file;
+    }
+
+    private static void pinCompletedCoverArt(
+            CoverArtCacheManager cacheManager,
+            String serverId,
+            Child track,
+            String albumId,
+            String coverArtId) {
+        if (removedCoverArtTracks.contains(track.getId())) {
+            return;
+        }
+        if (!cacheManager.pin(serverId, track.getId(), albumId, coverArtId)) {
+            Log.w(TAG, "Unable to pin completed cover art for " + track.getId());
+        }
+    }
+
+    public static void removeCoverArtPinsForDownloads(
+            Context context,
+            List<com.eddyizm.tempus.model.Download> removedDownloads) {
+        if (context == null || removedDownloads == null || removedDownloads.isEmpty()) {
+            return;
+        }
+
+        List<com.eddyizm.tempus.model.Download> removalSnapshot = new ArrayList<>(removedDownloads);
+        Set<String> removedIds = new HashSet<>();
+        for (com.eddyizm.tempus.model.Download download : removalSnapshot) {
+            if (download != null && !TextUtils.isEmpty(download.getId())) {
+                removedIds.add(download.getId());
+                removedCoverArtTracks.add(download.getId());
+            }
+        }
+
+        String serverId = Preferences.getServerId();
+        if (serverId == null) {
+            Log.w(TAG, "Unable to schedule removed cover art cleanup: no active server");
+            return;
+        }
+
+        Context appContext = context.getApplicationContext();
+        try {
+            COVER_ART_EXECUTOR.execute(() ->
+                    unpinRemovedDownloadedCoverArt(appContext, serverId, removalSnapshot, removedIds));
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Unable to schedule removed cover art cleanup", e);
+        }
+    }
+
+    private static void unpinRemovedDownloadedCoverArt(
+            Context context,
+            String serverId,
+            List<com.eddyizm.tempus.model.Download> removedDownloads,
+            Set<String> removedIds) {
+        CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
+        Set<String> removedHashes = new HashSet<>();
+        for (com.eddyizm.tempus.model.Download download : removedDownloads) {
+            if (download == null) continue;
+            removedHashes.addAll(cacheManager.resolveHashes(
+                    serverId,
+                    download.getId(),
+                    download.getAlbumId(),
+                    download.getCoverArtId()));
+        }
+
+        Set<String> remainingHashes = new HashSet<>();
+        for (com.eddyizm.tempus.model.Download download : getDownloadRepository().getAllDownloads()) {
+            if (removedIds.contains(download.getId())) continue;
+            remainingHashes.addAll(cacheManager.resolveHashes(
+                    serverId,
+                    download.getId(),
+                    download.getAlbumId(),
+                    download.getCoverArtId()));
+        }
+
+        for (String hash : removedHashes) {
+            cacheManager.unpinIfNoDownloadReferences(hash, remainingHashes.contains(hash));
+        }
+    }
+
+    private static void unpinAllDownloadedCoverArt(Context context) {
+        try {
+            COVER_ART_EXECUTOR.execute(() -> {
+                CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
+                cacheManager.unpinAll();
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Unable to schedule cover art cleanup after removing all downloads", e);
+        }
     }
 
     public void registerCompletedDownload(Download download) {
