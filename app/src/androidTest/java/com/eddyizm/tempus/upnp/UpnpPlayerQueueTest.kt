@@ -78,11 +78,23 @@ class UpnpPlayerQueueTest {
             .addInterceptor(Interceptor { chain ->
                 val action = chain.request().header("SOAPAction").orEmpty().substringAfterLast('#').trim('"')
                 actions += action
+                var refusedHandover = false
                 if (action == "SetAVTransportURI") {
-                    stoppedPolls.set(stoppedPollsAfterHandover)
                     val body = Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
-                    handovers += body.substringAfter("<CurrentURI>").substringBefore("</CurrentURI>")
+                    val uri = body.substringAfter("<CurrentURI>").substringBefore("</CurrentURI>")
                         .replace("&amp;", "&")
+                    handovers += uri
+                    // A name that cannot be fetched takes the stream and then reports stopped,
+                    // the way Kodi and the WiiM do, instead of answering 716.
+                    stoppedPolls.set(
+                        stoppedHandoversMatching?.let { if (uri.contains(it)) 100 else 0 }
+                            ?: stoppedPollsAfterHandover
+                    )
+                    if (refuseHandoverOnce?.let { uri.contains(it) } == true) {
+                        refuseHandoverOnce = null
+                        refusedHandover = true
+                    }
+                    if (refuseHandoversMatching?.let { uri.contains(it) } == true) refusedHandover = true
                     holdHandovers?.await(5, TimeUnit.SECONDS)
                 }
                 if (action == "SetNextAVTransportURI") {
@@ -104,6 +116,7 @@ class UpnpPlayerQueueTest {
                     reportedState
                 }
                 val fault = when {
+                    refusedHandover -> 716 to "Resource not found"
                     refuseCode != null -> refuseCode!! to "Refused"
                     refuseSeekCode != null && action == "Seek" -> refuseSeekCode!! to "Seek refused"
                     refusePauseCode != null && action == "Pause" -> refusePauseCode!! to "Pause refused"
@@ -131,6 +144,9 @@ class UpnpPlayerQueueTest {
     @Volatile private var refuseSeekCode: Int? = null
     @Volatile private var refusePauseCode: Int? = null
     @Volatile private var refuseNextUriCode: Int? = null
+    @Volatile private var refuseHandoverOnce: String? = null
+    @Volatile private var refuseHandoversMatching: String? = null
+    @Volatile private var stoppedHandoversMatching: String? = null
     @Volatile private var reportedTrackUri: String? = null
     @Volatile private var delayNextUriMs = 0L
 
@@ -197,6 +213,9 @@ class UpnpPlayerQueueTest {
         refuseSeekCode = null
         refusePauseCode = null
         refuseNextUriCode = null
+        refuseHandoverOnce = null
+        refuseHandoversMatching = null
+        stoppedHandoversMatching = null
         reportedTrackUri = null
         reportedState = "PLAYING"
         reportedRelTime = "00:00:05"
@@ -413,6 +432,93 @@ class UpnpPlayerQueueTest {
         assertTrue("never reached ready once the renderer switched", awaitState(Player.STATE_READY))
         assertEquals(listOf(urlAt(1)), handovers)
         assertNull(onMainGet { player.playerError })
+    }
+
+    @Test
+    fun aRendererThatCannotFetchTheNameIsHandedTheAddressInstead() {
+        // A 716, the way the LG C1 answers.
+        refuseHandoverOnce = "localhost"
+        onMain {
+            player = UpnpPlayer(
+                controlPoint(), device, Looper.getMainLooper(),
+                streamUrl = { "http://localhost:4533/rest/stream?id=${it.mediaId}" }
+            )
+            player.setMediaItems(listOf(itemWith(1, "flac"), itemWith(2, "flac")), 0, 0L)
+            player.playWhenReady = true
+        }
+
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+        // Once the address played, a skip goes straight to it without trying the name again.
+        onMain { player.seekToNextMediaItem() }
+        assertTrue("the next track was never handed over: $handovers", awaitHandovers(3))
+        assertEquals(
+            listOf(
+                "http://localhost:4533/rest/stream?id=track-1",
+                "http://127.0.0.1:4533/rest/stream?id=track-1",
+                "http://127.0.0.1:4533/rest/stream?id=track-2"
+            ),
+            handovers
+        )
+    }
+
+    @Test
+    fun aRendererThatStopsBeforeStartingIsHandedTheAddressInstead() {
+        // Kodi and the WiiM take a URL they cannot fetch, then report stopped, never a 716.
+        stoppedHandoversMatching = "localhost"
+        onMain {
+            player = UpnpPlayer(
+                controlPoint(), device, Looper.getMainLooper(),
+                streamUrl = { "http://localhost:4533/rest/stream?id=${it.mediaId}" }
+            )
+            player.setMediaItems(listOf(itemWith(1, "flac")), 0, 0L)
+            player.playWhenReady = true
+        }
+
+        assertTrue("never reached ready", awaitState(Player.STATE_READY, timeoutMillis = 30_000))
+        assertEquals(
+            listOf(
+                "http://localhost:4533/rest/stream?id=track-1",
+                "http://127.0.0.1:4533/rest/stream?id=track-1"
+            ),
+            handovers
+        )
+        assertNull(onMainGet { player.playerError })
+    }
+
+    @Test
+    fun anAddressThatDidNotPlayIsNotKept() {
+        // The name is refused with a 716 and the address is refused too, so neither plays.
+        refuseHandoverOnce = "localhost"
+        refuseHandoversMatching = "127.0.0.1"
+        onMain {
+            player = UpnpPlayer(
+                controlPoint(), device, Looper.getMainLooper(),
+                streamUrl = { "http://localhost:4533/rest/stream?id=${it.mediaId}" }
+            )
+            player.setMediaItems(listOf(itemWith(1, "flac")), 0, 0L)
+            player.playWhenReady = true
+        }
+
+        assertNotNull("the refused address was never reported", awaitError())
+        assertTrue("the address was never tried: $handovers", awaitHandovers(2))
+        assertEquals(
+            listOf(
+                "http://localhost:4533/rest/stream?id=track-1",
+                "http://127.0.0.1:4533/rest/stream?id=track-1"
+            ),
+            handovers
+        )
+
+        // A retry of the same track starts from the name, not the address that never played.
+        handovers.clear()
+        refuseHandoversMatching = null
+        onMain { player.prepare() }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+        assertEquals(
+            "an address that never played was kept for later tracks",
+            listOf("http://localhost:4533/rest/stream?id=track-1"),
+            handovers
+        )
     }
 
     @Test
@@ -2399,6 +2505,15 @@ class UpnpPlayerQueueTest {
         assertTrue("one paused reading changed the app's play state: $changes", changes.isEmpty())
     }
 
+    private fun awaitHandovers(count: Int): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (handovers.size >= count) return true
+            SystemClock.sleep(100)
+        }
+        return false
+    }
+
     private fun awaitPlayWhenReady(wanted: Boolean): Boolean {
         val deadline = SystemClock.elapsedRealtime() + 10_000
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -2461,8 +2576,8 @@ class UpnpPlayerQueueTest {
     }
 
     /** Returns instead of failing, so a test depending on the state has to assert on the answer. */
-    private fun awaitState(wanted: Int): Boolean {
-        val deadline = SystemClock.elapsedRealtime() + 10_000
+    private fun awaitState(wanted: Int, timeoutMillis: Long = 10_000): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
         while (SystemClock.elapsedRealtime() < deadline) {
             if (onMainGet { player.playbackState } == wanted) return true
             SystemClock.sleep(100)
