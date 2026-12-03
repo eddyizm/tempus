@@ -101,7 +101,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             artistBottomSheetViewModel.setFavorite(requireContext());
         });
 
-        TextView playRadio = view.findViewById(R.id.play_radio_text_view);
+        View playRadio = view.findViewById(R.id.instant_mix_row);
         playRadio.setOnClickListener(v -> {
             MainActivity activity = (MainActivity) getActivity();
             if (activity == null) return;
@@ -131,7 +131,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             });
         });
 
-        TextView playRandom = view.findViewById(R.id.play_random_text_view);
+        View playRandom = view.findViewById(R.id.play_shuffle_row);
         playRandom.setOnClickListener(v -> {
             ArtistRepository artistRepository = new ArtistRepository();
             artistRepository.getRandomSong(artist, 50).observe(getViewLifecycleOwner(), songs -> {
@@ -144,9 +144,9 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             });
         });
 
-        TextView playNext = view.findViewById(R.id.play_next_text_view);
-        TextView addToQueue = view.findViewById(R.id.add_to_queue_text_view);
-        TextView addToPlaylist = view.findViewById(R.id.add_to_playlist_text_view);
+        View playNext = view.findViewById(R.id.play_next_row);
+        View addToQueue = view.findViewById(R.id.add_to_queue_row);
+        View addToPlaylist = view.findViewById(R.id.add_to_playlist_row);
 
         // Helper to restore UI state after loading completes or fails
         Runnable restoreButtons = () -> {
@@ -245,7 +245,7 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), observer);
         });
 
-        TextView downloadAll = view.findViewById(R.id.download_all_text_view);
+        View downloadAll = view.findViewById(R.id.download_all_row);
         downloadAll.setOnClickListener(v -> {
             ArtistDownload.start(requireContext(), artist.getId());
             dismissBottomSheet();
