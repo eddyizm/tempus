@@ -56,7 +56,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
     private AlbumBottomSheetViewModel albumBottomSheetViewModel;
     private AlbumID3 album;
 
-    private TextView removeAllTextView;
+    private View removeAllTextView;
     private List<Child> currentAlbumTracks = Collections.emptyList();
     private List<MediaItem> currentAlbumMediaItems = Collections.emptyList();
 
@@ -127,7 +127,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
         favoriteToggle.setChecked(FavoriteRegistry.resolve(FavoriteRegistry.Kind.ALBUM, albumBottomSheetViewModel.getAlbum().getId(), albumBottomSheetViewModel.getAlbum().getStarred() != null));
         favoriteToggle.setOnClickListener(v -> albumBottomSheetViewModel.setFavorite(requireContext()));
 
-        TextView playRadio = view.findViewById(R.id.play_radio_text_view);
+        View playRadio = view.findViewById(R.id.instant_mix_row);
         playRadio.setOnClickListener(v -> {
             MainActivity activity = (MainActivity) getActivity();
             if (activity == null) return;
@@ -160,7 +160,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
         });
 
 
-        TextView playRandom = view.findViewById(R.id.play_random_text_view);
+        View playRandom = view.findViewById(R.id.play_shuffle_row);
         playRandom.setOnClickListener(v -> {
             AlbumRepository albumRepository = new AlbumRepository();
             albumRepository.getAlbumTracks(album.getId()).observe(getViewLifecycleOwner(), songs -> {
@@ -173,7 +173,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             });
         });
 
-        TextView playNext = view.findViewById(R.id.play_next_text_view);
+        View playNext = view.findViewById(R.id.play_next_row);
         playNext.setOnClickListener(v -> albumBottomSheetViewModel.getAlbumTracks().observe(getViewLifecycleOwner(), songs -> {
             MediaManager.enqueue(mediaBrowserListenableFuture, songs, true);
             ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
@@ -181,7 +181,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             dismissBottomSheet();
         }));
 
-        TextView addToQueue = view.findViewById(R.id.add_to_queue_text_view);
+        View addToQueue = view.findViewById(R.id.add_to_queue_row);
         addToQueue.setOnClickListener(v -> albumBottomSheetViewModel.getAlbumTracks().observe(getViewLifecycleOwner(), songs -> {
             MediaManager.enqueue(mediaBrowserListenableFuture, songs, false);
             ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
@@ -189,7 +189,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             dismissBottomSheet();
         }));
 
-        TextView downloadAll = view.findViewById(R.id.download_all_text_view);
+        View downloadAll = view.findViewById(R.id.download_all_row);
         albumBottomSheetViewModel.getAlbumTracks().observe(getViewLifecycleOwner(), songs -> {
             List<MediaItem> mediaItems = MappingUtil.mapDownloads(songs);
             List<Download> downloads = songs.stream().map(Download::new).collect(Collectors.toList());
@@ -204,7 +204,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             });
         });
 
-        TextView addToPlaylist = view.findViewById(R.id.add_to_playlist_text_view);
+        View addToPlaylist = view.findViewById(R.id.add_to_playlist_row);
         addToPlaylist.setOnClickListener(v -> albumBottomSheetViewModel.getAlbumTracks().observe(getViewLifecycleOwner(), songs -> {
             Bundle bundle = new Bundle();
             bundle.putParcelableArrayList(Constants.TRACKS_OBJECT, new ArrayList<>(songs));
@@ -216,7 +216,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             dismissBottomSheet();
         }));
 
-        removeAllTextView = view.findViewById(R.id.remove_all_text_view);
+        removeAllTextView = view.findViewById(R.id.remove_all_row);
         albumBottomSheetViewModel.getAlbumTracks().observe(getViewLifecycleOwner(), songs -> {
             currentAlbumTracks = songs != null ? songs : Collections.emptyList();
             currentAlbumMediaItems = MappingUtil.mapDownloads(currentAlbumTracks);
@@ -233,7 +233,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             updateRemoveAllVisibility();
         });
 
-        TextView goToArtist = view.findViewById(R.id.go_to_artist_text_view);
+        View goToArtist = view.findViewById(R.id.go_to_artist_row);
         goToArtist.setOnClickListener(v -> albumBottomSheetViewModel.getArtist().observe(getViewLifecycleOwner(), artist -> {
             if (artist != null) {
                 Bundle bundle = new Bundle();
@@ -246,7 +246,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             dismissBottomSheet();
         }));
 
-        TextView share = view.findViewById(R.id.share_text_view);
+        View share = view.findViewById(R.id.share_row);
         share.setOnClickListener(v -> albumBottomSheetViewModel.shareAlbum().observe(getViewLifecycleOwner(), sharedAlbum -> {
             if (sharedAlbum != null) {
                 ClipboardManager clipboardManager = (ClipboardManager) requireActivity().getSystemService(Context.CLIPBOARD_SERVICE);
