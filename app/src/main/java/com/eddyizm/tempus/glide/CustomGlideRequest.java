@@ -111,6 +111,21 @@ public class CustomGlideRequest {
     }
 
     @Nullable
+    public static String tryCreateUrl(@Nullable String item, int size) {
+        if (item == null) {
+            return null;
+        }
+        try {
+            if (App.getSubsonicClientInstance(false) == null) {
+                return null;
+            }
+            return createUrl(item, size);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Nullable
     public static Object createModel(String coverArtId, int size) {
         return createModel(null, null, coverArtId, size);
     }
@@ -133,7 +148,7 @@ public class CustomGlideRequest {
                 .asBitmap()
                 .load(model)
                 .apply(createRequestOptions(context, coverId, ResourceType.Album));
-        if (Preferences.isDataSavingMode()) {
+        if (Preferences.isDataSavingMode() && !(model instanceof CoverArtRequest)) {
             builder = builder.onlyRetrieveFromCache(true);
         }
         builder.into(target);
@@ -161,7 +176,7 @@ public class CustomGlideRequest {
             RequestBuilder<Drawable> builder = requestManager
                     .load(item)
                     .transition(DrawableTransitionOptions.withCrossFade());
-            if (Preferences.isDataSavingMode()) {
+            if (Preferences.isDataSavingMode() && !(item instanceof CoverArtRequest)) {
                 builder = builder.onlyRetrieveFromCache(true);
             }
             return builder;

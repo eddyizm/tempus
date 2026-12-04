@@ -70,17 +70,23 @@ class CoverArtModelLoader(
                         allowStaleForOffline = offlineOrDataSaving,
                     )
                     if (localFile != null) {
-                        resolvedDataSource = DataSource.LOCAL
-                        val stream = FileInputStream(localFile)
-                        fileStream = stream
-                        callback.onDataReady(stream)
-                        return
+                        val stream = try {
+                            FileInputStream(localFile)
+                        } catch (_: IOException) {
+                            null
+                        }
+                        if (stream != null) {
+                            resolvedDataSource = DataSource.LOCAL
+                            fileStream = stream
+                            callback.onDataReady(stream)
+                            return
+                        }
                     }
 
                     val coverId = model.coverArtId
                     if (coverId != null) {
-                        val url = CustomGlideRequest.createUrl(coverId, model.size)
-                        val legacyFile = tryLoadFromLegacyGlideCache(url)
+                        val url = resolveRequestUrl(coverId)
+                        val legacyFile = if (url != null) tryLoadFromLegacyGlideCache(url, coverId) else null
                         if (legacyFile != null) {
                             val saved = legacyFile.inputStream().use { input ->
                                 cacheManager.putFromStream(
@@ -116,7 +122,11 @@ class CoverArtModelLoader(
                     return
                 }
 
-                val url = CustomGlideRequest.createUrl(coverId, model.size)
+                val url = resolveRequestUrl(coverId)
+                    ?: run {
+                        callback.onLoadFailed(IOException("No Subsonic URL available for serverId=${model.serverId}"))
+                        return
+                    }
                 resolvedDataSource = DataSource.REMOTE
                 val executedCall = client.newCall(Request.Builder().url(url).build())
                 call = executedCall
@@ -129,8 +139,9 @@ class CoverArtModelLoader(
                 val body = executedResponse.body
 
                 if (experimentalEnabled && serverId != null) {
+                    val bytes = body.bytes()
                     val cacheManager = CoverArtCacheManager.getInstance(context)
-                    val saved = body.byteStream().use { input ->
+                    val saved = bytes.inputStream().use { input ->
                         cacheManager.putFromStream(
                             serverId = serverId,
                             input = input,
@@ -148,6 +159,8 @@ class CoverArtModelLoader(
                         callback.onDataReady(stream)
                         return
                     }
+                    callback.onDataReady(bytes.inputStream())
+                    return
                 }
 
                 callback.onDataReady(body.byteStream())
@@ -156,16 +169,36 @@ class CoverArtModelLoader(
             }
         }
 
-        private fun tryLoadFromLegacyGlideCache(url: String): File? {
+        private fun resolveRequestUrl(coverId: String): String? {
+            model.url?.let { return it }
+            val currentServerId = Preferences.getServerId()
+            if (model.serverId != null && currentServerId != null && model.serverId != currentServerId) {
+                return null
+            }
+            return CustomGlideRequest.tryCreateUrl(coverId, model.size)
+        }
+
+        private fun tryLoadFromLegacyGlideCache(url: String, coverId: String): File? {
+            val appContext = context.applicationContext
             return try {
-                Glide.with(context.applicationContext)
+                Glide.with(appContext)
                     .asFile()
                     .load(url)
+                    .signature(ObjectKey(coverId))
                     .onlyRetrieveFromCache(true)
                     .submit()
                     .get()
             } catch (_: Exception) {
-                null
+                try {
+                    Glide.with(appContext)
+                        .asFile()
+                        .load(url)
+                        .onlyRetrieveFromCache(true)
+                        .submit()
+                        .get()
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
 

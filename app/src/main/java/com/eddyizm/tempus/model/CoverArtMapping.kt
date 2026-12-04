@@ -43,6 +43,7 @@ data class CoverArtMapping(
         const val TYPE_TRACK = "track"
         const val TYPE_ALBUM = "album"
         const val TYPE_COVER_ID = "cover_id"
+        const val TYPE_DOWNLOAD = "download"
 
         const val SOURCE_NETWORK = "network"
         const val SOURCE_EMBEDDED = "embedded"

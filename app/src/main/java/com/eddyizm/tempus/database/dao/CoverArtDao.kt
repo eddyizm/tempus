@@ -46,11 +46,30 @@ interface CoverArtDao {
         WHERE m.server_id = :serverId
           AND (
             (m.entity_type = 'track' AND m.entity_id = :trackId AND :trackId IS NOT NULL)
+            OR (m.entity_type = 'download' AND m.entity_id = :trackId AND :trackId IS NOT NULL)
             OR (m.entity_type = 'cover_id' AND m.entity_id = :coverArtId AND :coverArtId IS NOT NULL)
             OR (m.entity_type = 'album' AND m.entity_id = :albumId AND :albumId IS NOT NULL)
           )
     """)
     fun resolveHashes(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): List<String>
+
+    /** Resolves track → cover_id → album in priority order. Returns all matching mappings. */
+    @Query("""
+        SELECT * FROM cover_art_mapping m
+        WHERE m.server_id = :serverId
+          AND (
+            (m.entity_type = 'track'       AND m.entity_id = :trackId    AND :trackId    IS NOT NULL)
+            OR (m.entity_type = 'cover_id' AND m.entity_id = :coverArtId AND :coverArtId IS NOT NULL)
+            OR (m.entity_type = 'album'    AND m.entity_id = :albumId    AND :albumId    IS NOT NULL)
+          )
+        ORDER BY
+          CASE m.entity_type
+            WHEN 'track'    THEN 1
+            WHEN 'cover_id' THEN 2
+            WHEN 'album'    THEN 3
+          END
+    """)
+    fun resolveMappings(serverId: String, trackId: String?, coverArtId: String?, albumId: String?): List<CoverArtMapping>
 
     /** Resolves track → cover_id → album in priority order. Returns the first matching mapping. */
     @Query("""
@@ -82,6 +101,15 @@ interface CoverArtDao {
 
     @Query("SELECT art_hash FROM cover_art_mapping WHERE art_hash = :hash LIMIT 1")
     fun hasMapping(hash: String): String?
+
+    @Query("SELECT * FROM cover_art_mapping WHERE server_id = :serverId AND entity_type = :type AND entity_id = :entityId LIMIT 1")
+    fun getMapping(serverId: String, type: String, entityId: String): CoverArtMapping?
+
+    @Query("SELECT art_hash FROM cover_art_mapping WHERE art_hash = :hash AND entity_type = 'download' LIMIT 1")
+    fun hasDownloadMapping(hash: String): String?
+
+    @Query("DELETE FROM cover_art_mapping WHERE entity_type = 'download'")
+    fun deleteDownloadMappings()
 
     @Query("DELETE FROM cover_art_mapping WHERE server_id = :serverId AND entity_type = :type AND entity_id = :entityId")
     fun deleteMapping(serverId: String, type: String, entityId: String)

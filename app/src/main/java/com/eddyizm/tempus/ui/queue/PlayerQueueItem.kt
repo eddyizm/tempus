@@ -353,7 +353,7 @@ private fun QueueArtwork(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
-        if (coverArtId.isNullOrEmpty() && artworkUri == null) {
+        if (model == null) {
             placeholderContent()
         } else {
             GlideImage(
@@ -363,9 +363,9 @@ private fun QueueArtwork(
                 contentScale = ContentScale.Crop,
                 requestBuilderTransform = { request ->
                     var transformed = request
-                        .signature(ObjectKey(coverArtId ?: artworkUri.toString()))
+                        .signature(ObjectKey(coverArtId ?: artworkUri?.toString() ?: trackId ?: albumId ?: 0))
                         .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY)
-                    if (dataSaving) {
+                    if (dataSaving && model !is com.eddyizm.tempus.glide.CoverArtRequest) {
                         transformed = transformed.onlyRetrieveFromCache(true)
                     }
                     if (artworkUri != null) {

@@ -46,29 +46,43 @@ class CoverArtCacheManager(
         allowStaleForOffline: Boolean = false,
     ): File? {
         if (trackId == null && albumId == null && coverArtId == null) return null
-        val mapping = dao.resolveMapping(serverId, trackId, coverArtId, albumId) ?: return null
-        val file = getValidBlobFile(mapping.artHash)
-        if (file == null || !file.isFile) {
-            dao.deleteMapping(mapping.serverId, mapping.entityType, mapping.entityId)
-            return null
-        }
-
-        val blob = dao.getBlob(mapping.artHash) ?: return null
-
-        if (!allowStaleForOffline) {
-            if (coverArtId != null && mapping.coverArtId != null && coverArtId != mapping.coverArtId) {
-                return null
+        val candidates = dao.resolveMappings(serverId, trackId, coverArtId, albumId)
+        for (mapping in candidates) {
+            val file = getValidBlobFile(mapping.artHash)
+            if (file == null || !file.isFile) {
+                cleanupMissingMapping(mapping)
+                continue
             }
-            if (!isSizeSatisfied(blob.requestedSize, requestedSize)) {
-                return null
+
+            val blob = dao.getBlob(mapping.artHash) ?: continue
+
+            if (!allowStaleForOffline) {
+                if (coverArtId != null && mapping.coverArtId != null && coverArtId != mapping.coverArtId) {
+                    continue
+                }
+                if (!isSizeSatisfied(blob.requestedSize, requestedSize)) {
+                    continue
+                }
+            }
+
+            val now = clock()
+            if (now - blob.lastAccessedAt >= TOUCH_INTERVAL_MS) {
+                dao.touchBlob(blob.hash, now)
+            }
+            return file
+        }
+        return null
+    }
+
+    private fun cleanupMissingMapping(mapping: CoverArtMapping) {
+        synchronized(writeLock) {
+            val current = dao.getMapping(mapping.serverId, mapping.entityType, mapping.entityId) ?: return
+            if (current.artHash != mapping.artHash) return
+            val file = getValidBlobFile(current.artHash)
+            if (file == null || !file.isFile) {
+                dao.deleteMapping(current.serverId, current.entityType, current.entityId)
             }
         }
-
-        val now = clock()
-        if (now - blob.lastAccessedAt >= TOUCH_INTERVAL_MS) {
-            dao.touchBlob(blob.hash, now)
-        }
-        return file
     }
 
     /** Stores bytes in the content-addressed store and maps them to the given entities. */
@@ -109,7 +123,10 @@ class CoverArtCacheManager(
         requestedSize: Int = -1,
         pinned: Boolean = false,
     ): File? {
-        if (!coverDir.exists() && !coverDir.mkdirs()) return null
+        if (!coverDir.isDirectory) {
+            coverDir.mkdirs()
+            if (!coverDir.isDirectory) return null
+        }
         val tempFile = File(coverDir, "tmp_${UUID.randomUUID()}.tmp")
         var byteCount = 0L
         val hash: String
@@ -142,37 +159,81 @@ class CoverArtCacheManager(
 
         val now = clock()
         synchronized(writeLock) {
-            if (targetFile.exists()) {
-                tempFile.delete()
-            } else if (!tempFile.renameTo(targetFile)) {
+            val existing = dao.getBlob(hash)
+            val existingDownload = if (trackId != null) {
+                dao.getMapping(serverId, CoverArtMapping.TYPE_DOWNLOAD, trackId)
+            } else {
+                null
+            }
+            val effectivePinned = pinned || existingDownload != null
+            if (existing == null && !effectivePinned && byteCount > maxUnpinnedBytes) {
                 tempFile.delete()
                 return null
             }
 
-            val existing = dao.getBlob(hash)
+            val fileExisted = targetFile.exists()
+            var newlyPublished = false
+            if (fileExisted) {
+                tempFile.delete()
+            } else {
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.delete()
+                    return null
+                }
+                newlyPublished = true
+            }
+
             if (existing == null) {
                 val bounds = decodeBounds(targetFile)
-                dao.insertBlob(
-                    CoverArtBlob(
-                        hash = hash,
-                        byteSize = targetFile.length(),
-                        mimeType = bounds.mimeType,
-                        width = bounds.width,
-                        height = bounds.height,
-                        requestedSize = requestedSize,
-                        isPinned = pinned,
-                        createdAt = now,
-                        lastAccessedAt = now,
+                if (bounds.width <= 0 || bounds.height <= 0) {
+                    if (newlyPublished || dao.getBlob(hash) == null) {
+                        targetFile.delete()
+                    }
+                    return null
+                }
+                try {
+                    dao.insertBlob(
+                        CoverArtBlob(
+                            hash = hash,
+                            byteSize = targetFile.length(),
+                            mimeType = bounds.mimeType,
+                            width = bounds.width,
+                            height = bounds.height,
+                            requestedSize = requestedSize,
+                            isPinned = effectivePinned,
+                            createdAt = now,
+                            lastAccessedAt = now,
+                        )
                     )
-                )
+                } catch (t: Throwable) {
+                    if (newlyPublished && dao.getBlob(hash) == null) {
+                        targetFile.delete()
+                    }
+                    throw t
+                }
             } else {
-                if (pinned && !existing.isPinned) {
+                if (effectivePinned && !existing.isPinned) {
                     dao.setPinned(hash, true)
                 }
                 if (!isSizeSatisfied(existing.requestedSize, requestedSize)) {
                     dao.updateRequestedSize(hash, requestedSize)
                 }
                 dao.touchBlob(hash, now)
+            }
+
+            if (existingDownload != null && existingDownload.artHash != hash) {
+                dao.insertMapping(
+                    existingDownload.copy(
+                        albumId = albumId ?: existingDownload.albumId,
+                        coverArtId = coverArtId ?: existingDownload.coverArtId,
+                        artHash = hash,
+                        source = source,
+                        updatedAt = now,
+                    )
+                )
+                if (dao.hasDownloadMapping(existingDownload.artHash) == null) {
+                    dao.setPinned(existingDownload.artHash, false)
+                }
             }
 
             if (trackId != null) {
@@ -204,32 +265,70 @@ class CoverArtCacheManager(
                 )
             }
             if (albumId != null) {
-                dao.insertMappingIfAbsent(
-                    CoverArtMapping(
-                        serverId = serverId,
-                        entityType = CoverArtMapping.TYPE_ALBUM,
-                        entityId = albumId,
-                        albumId = albumId,
-                        coverArtId = coverArtId,
-                        artHash = hash,
-                        source = source,
-                        updatedAt = now,
-                    )
+                val albumMapping = CoverArtMapping(
+                    serverId = serverId,
+                    entityType = CoverArtMapping.TYPE_ALBUM,
+                    entityId = albumId,
+                    albumId = albumId,
+                    coverArtId = coverArtId,
+                    artHash = hash,
+                    source = source,
+                    updatedAt = now,
                 )
+                if (trackId == null) {
+                    dao.insertMapping(albumMapping)
+                } else {
+                    dao.insertMappingIfAbsent(albumMapping)
+                }
             }
 
-            if (!pinned) {
+            if (!effectivePinned) {
                 pruneUnpinnedToMaxBytesLocked()
             }
+            return if (dao.getBlob(hash) != null && targetFile.isFile) targetFile else null
         }
-        return targetFile
     }
 
     /** Pins the resolved cover art blob for an offline download. */
     fun pin(serverId: String, trackId: String?, albumId: String?, coverArtId: String?): Boolean {
-        val mapping = dao.resolveMapping(serverId, trackId, coverArtId, albumId) ?: return false
-        dao.setPinned(mapping.artHash, true)
-        return true
+        synchronized(writeLock) {
+            val candidates = dao.resolveMappings(serverId, trackId, coverArtId, albumId)
+            for (mapping in candidates) {
+                val file = getValidBlobFile(mapping.artHash)
+                if (file == null || !file.isFile) {
+                    dao.deleteMapping(mapping.serverId, mapping.entityType, mapping.entityId)
+                    continue
+                }
+                dao.getBlob(mapping.artHash) ?: continue
+                dao.setPinned(mapping.artHash, true)
+                if (trackId != null) {
+                    dao.insertMapping(
+                        CoverArtMapping(
+                            serverId = serverId,
+                            entityType = CoverArtMapping.TYPE_DOWNLOAD,
+                            entityId = trackId,
+                            albumId = albumId ?: mapping.albumId,
+                            coverArtId = coverArtId ?: mapping.coverArtId,
+                            artHash = mapping.artHash,
+                            source = mapping.source,
+                            updatedAt = clock(),
+                        )
+                    )
+                }
+                return true
+            }
+            return false
+        }
+    }
+
+    /** Removes download ownership records for removed tracks before evaluating shared pins. */
+    fun removeDownloadOwnership(serverId: String, trackIds: Collection<String>) {
+        if (trackIds.isEmpty()) return
+        synchronized(writeLock) {
+            for (trackId in trackIds) {
+                dao.deleteMapping(serverId, CoverArtMapping.TYPE_DOWNLOAD, trackId)
+            }
+        }
     }
 
     fun resolveHashes(serverId: String, trackId: String?, albumId: String?, coverArtId: String?): List<String> {
@@ -243,8 +342,8 @@ class CoverArtCacheManager(
 
     /** Keeps a shared download blob pinned until its last completed download is removed. */
     fun unpinIfNoDownloadReferences(hash: String, hasRemainingDownloadReference: Boolean) {
-        if (hasRemainingDownloadReference) return
         synchronized(writeLock) {
+            if (hasRemainingDownloadReference || dao.hasDownloadMapping(hash) != null) return
             dao.setPinned(hash, false)
             pruneUnpinnedToMaxBytesLocked()
         }
@@ -253,6 +352,7 @@ class CoverArtCacheManager(
     /** Releases all download pins without deleting mappings or cached files directly. */
     fun unpinAll() {
         synchronized(writeLock) {
+            dao.deleteDownloadMappings()
             for (hash in dao.getAllPinnedHashes()) {
                 dao.setPinned(hash, false)
             }
@@ -292,21 +392,46 @@ class CoverArtCacheManager(
         )
     }
 
+    /** Removes hash files in [coverDir] that have no corresponding Room blob row. */
+    fun reconcileOrphanedFiles() {
+        synchronized(writeLock) {
+            reconcileOrphanedFilesLocked()
+        }
+    }
+
+    private fun reconcileOrphanedFilesLocked() {
+        val files = coverDir.listFiles() ?: return
+        for (file in files) {
+            if (!file.isFile) continue
+            val name = file.name
+            if (!HASH_REGEX.matches(name)) continue
+            if (dao.getBlob(name) == null) {
+                file.delete()
+            }
+        }
+    }
+
     private fun pruneUnpinnedToMaxBytesLocked() {
+        reconcileOrphanedFilesLocked()
         var total = dao.unpinnedTotalBytes() ?: 0L
         if (total <= maxUnpinnedBytes) return
         for (hash in dao.getUnpinnedHashesByLru()) {
             if (total <= maxUnpinnedBytes) break
             val size = dao.getBlob(hash)?.byteSize ?: 0L
-            deleteBlobAndMappingsLocked(hash)
-            total -= size
+            if (deleteBlobAndMappingsLocked(hash)) {
+                total -= size
+            }
         }
     }
 
-    private fun deleteBlobAndMappingsLocked(hash: String) {
+    private fun deleteBlobAndMappingsLocked(hash: String): Boolean {
+        val file = getValidBlobFile(hash)
+        if (file != null && file.exists() && !file.delete() && file.exists()) {
+            return false
+        }
         dao.deleteMappingsByHash(hash)
         dao.deleteBlob(hash)
-        getValidBlobFile(hash)?.delete()
+        return true
     }
 
     private fun getValidBlobFile(hash: String): File? {

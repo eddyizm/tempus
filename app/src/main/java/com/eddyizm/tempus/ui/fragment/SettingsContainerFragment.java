@@ -116,6 +116,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private static final long SCAN_STATUS_POLL_INTERVAL_MS = 2000;
     private static final ExecutorService COVER_ART_STATS_EXECUTOR = Executors.newSingleThreadExecutor();
     private final Handler scanStatusHandler = new Handler(Looper.getMainLooper());
+    private final Handler coverArtStatsHandler = new Handler(Looper.getMainLooper());
 
     private static final String STATE_EXPANDED_CATEGORIES = "expanded_categories";
 
@@ -256,6 +257,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         super.onDestroyView();
 
         scanStatusHandler.removeCallbacksAndMessages(null);
+        coverArtStatsHandler.removeCallbacksAndMessages(null);
 
         // The flag means "this view already has the observer", and a child fragment can outlive
         // its parent's view, so it has to be cleared with the view rather than the instance.
@@ -958,7 +960,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
             String unpinnedText = Formatter.formatShortFileSize(appContext, stats.getUnpinnedBytes());
             String pinnedText = Formatter.formatShortFileSize(appContext, stats.getPinnedBytes());
             String glideText = Formatter.formatShortFileSize(appContext, glideBytes);
-            scanStatusHandler.post(() -> {
+            coverArtStatsHandler.post(() -> {
                 if (!isAdded()) {
                     return;
                 }
@@ -1024,6 +1026,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
 
     private void scheduleScanStatusPoll() {
         scanStatusHandler.removeCallbacksAndMessages(null);
+        coverArtStatsHandler.removeCallbacksAndMessages(null);
         scanStatusHandler.postDelayed(this::getScanStatus, SCAN_STATUS_POLL_INTERVAL_MS);
     }
 

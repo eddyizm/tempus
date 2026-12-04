@@ -137,17 +137,25 @@ class EmbeddedArtworkExtractorTest {
             .map { it.artHash }
             .distinct()
 
+        override fun resolveMappings(
+            serverId: String,
+            trackId: String?,
+            coverArtId: String?,
+            albumId: String?,
+        ): List<CoverArtMapping> {
+            val result = mutableListOf<CoverArtMapping>()
+            if (trackId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_TRACK, trackId)]?.let { result.add(it) }
+            if (coverArtId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_COVER_ID, coverArtId)]?.let { result.add(it) }
+            if (albumId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_ALBUM, albumId)]?.let { result.add(it) }
+            return result
+        }
+
         override fun resolveMapping(
             serverId: String,
             trackId: String?,
             coverArtId: String?,
             albumId: String?,
-        ): CoverArtMapping? {
-            if (trackId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_TRACK, trackId)]?.let { return it }
-            if (coverArtId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_COVER_ID, coverArtId)]?.let { return it }
-            if (albumId != null) mappings[Triple(serverId, CoverArtMapping.TYPE_ALBUM, albumId)]?.let { return it }
-            return null
-        }
+        ): CoverArtMapping? = resolveMappings(serverId, trackId, coverArtId, albumId).firstOrNull()
 
         override fun updateRequestedSize(hash: String, requestedSize: Int) {
             blobs[hash]?.let { blobs[hash] = it.copy(requestedSize = requestedSize) }
@@ -163,6 +171,18 @@ class EmbeddedArtworkExtractorTest {
 
         override fun hasMapping(hash: String): String? =
             mappings.values.firstOrNull { it.artHash == hash }?.artHash
+
+        override fun getMapping(serverId: String, type: String, entityId: String): CoverArtMapping? =
+            mappings[Triple(serverId, type, entityId)]
+
+        override fun hasDownloadMapping(hash: String): String? =
+            mappings.values.firstOrNull {
+                it.artHash == hash && it.entityType == CoverArtMapping.TYPE_DOWNLOAD
+            }?.artHash
+
+        override fun deleteDownloadMappings() {
+            mappings.entries.removeIf { it.value.entityType == CoverArtMapping.TYPE_DOWNLOAD }
+        }
 
         override fun deleteMapping(serverId: String, type: String, entityId: String) {
             mappings.remove(Triple(serverId, type, entityId))

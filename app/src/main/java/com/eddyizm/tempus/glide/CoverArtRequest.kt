@@ -9,6 +9,7 @@ data class CoverArtRequest @JvmOverloads constructor(
     val coverArtId: String? = null,
     val size: Int = -1,
     val pinOnCache: Boolean = false,
+    val url: String? = null,
 ) {
     fun hasAnyId(): Boolean = trackId != null || albumId != null || coverArtId != null
 
@@ -22,6 +23,7 @@ data class CoverArtRequest @JvmOverloads constructor(
             serverId = Preferences.getServerId(),
             coverArtId = coverArtId,
             size = size,
+            url = coverArtId?.let { CustomGlideRequest.tryCreateUrl(it, size) },
         )
 
         @JvmStatic
@@ -37,6 +39,7 @@ data class CoverArtRequest @JvmOverloads constructor(
             albumId = albumId,
             coverArtId = coverArtId,
             size = size,
+            url = coverArtId?.let { CustomGlideRequest.tryCreateUrl(it, size) },
         )
     }
 }

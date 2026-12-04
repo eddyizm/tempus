@@ -257,11 +257,17 @@ public class DownloaderManager {
             return;
         }
 
+        String serverId = Preferences.getServerId();
+        if (serverId == null) {
+            Log.w(TAG, "Unable to schedule cover art caching for " + mediaId + ": no active server");
+            return;
+        }
+
         Context appContext = context.getApplicationContext();
         try {
             COVER_ART_EXECUTOR.execute(() -> {
                 if (!removedCoverArtTracks.contains(mediaId)) {
-                    processCompletedCoverArt(appContext, mediaId);
+                    processCompletedCoverArt(appContext, mediaId, serverId);
                 }
             });
         } catch (RejectedExecutionException e) {
@@ -279,11 +285,17 @@ public class DownloaderManager {
             return;
         }
 
+        String serverId = Preferences.getServerId();
+        if (serverId == null) {
+            Log.w(TAG, "Unable to schedule external cover art caching for " + track.getId() + ": no active server");
+            return;
+        }
+
         Context appContext = context.getApplicationContext();
         try {
             COVER_ART_EXECUTOR.execute(() -> {
                 if (!removedCoverArtTracks.contains(track.getId())) {
-                    processCompletedCoverArt(appContext, track, audioUri);
+                    processCompletedCoverArt(appContext, track, audioUri, serverId);
                 }
             });
         } catch (RejectedExecutionException e) {
@@ -291,7 +303,7 @@ public class DownloaderManager {
         }
     }
 
-    private static void processCompletedCoverArt(Context context, String mediaId) {
+    private static void processCompletedCoverArt(Context context, String mediaId, String serverId) {
         if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
             return;
         }
@@ -302,20 +314,19 @@ public class DownloaderManager {
             return;
         }
 
-        processCompletedCoverArt(context, track, null);
+        processCompletedCoverArt(context, track, null, serverId);
     }
 
-    private static void processCompletedCoverArt(Context context, Child track, @Nullable Uri audioUri) {
-        if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
+    private static void processCompletedCoverArt(
+            Context context,
+            Child track,
+            @Nullable Uri audioUri,
+            String serverId) {
+        if (!Preferences.isExperimentalCoverArtCacheEnabled() || serverId == null) {
             return;
         }
 
         String mediaId = track.getId();
-        String serverId = Preferences.getServerId();
-        if (serverId == null) {
-            Log.w(TAG, "Unable to cache cover art for " + mediaId + ": no active server");
-            return;
-        }
 
         CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
         String coverArtId = track.getCoverArtId();
@@ -443,6 +454,7 @@ public class DownloaderManager {
             List<com.eddyizm.tempus.model.Download> removedDownloads,
             Set<String> removedIds) {
         CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
+        cacheManager.removeDownloadOwnership(serverId, removedIds);
         Set<String> removedHashes = new HashSet<>();
         for (com.eddyizm.tempus.model.Download download : removedDownloads) {
             if (download == null) continue;
