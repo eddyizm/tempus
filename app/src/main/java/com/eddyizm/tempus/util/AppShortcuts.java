@@ -21,6 +21,7 @@ import androidx.core.graphics.drawable.IconCompat;
 
 import com.bumptech.glide.Glide;
 import com.eddyizm.tempus.R;
+import com.eddyizm.tempus.glide.CoverArtRequest;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.subsonic.models.AlbumID3;
 import com.eddyizm.tempus.subsonic.models.Playlist;
@@ -265,18 +266,24 @@ public final class AppShortcuts {
     private static IconCompat loadIcon(@NonNull Context context, @NonNull Preferences.ShortcutItem item, boolean pinned) {
         if (item.getCoverArtId() != null) {
             try {
-                Bitmap cover = Glide.with(context)
-                        .asBitmap()
-                        .load(CustomGlideRequest.createUrl(item.getCoverArtId(), ICON_VISIBLE_SIZE))
-                        .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY)
-                        .onlyRetrieveFromCache(Preferences.isDataSavingMode())
-                        .centerCrop()
-                        .submit(ICON_VISIBLE_SIZE, ICON_VISIBLE_SIZE)
-                        .get();
-                if (cover != null) {
-                    Bitmap icon = toAdaptive(cover);
-                    if (pinned) drawPinBadge(context, icon);
-                    return IconCompat.createWithAdaptiveBitmap(icon);
+                Object model = CustomGlideRequest.createModel(item.getCoverArtId(), ICON_VISIBLE_SIZE);
+                if (model != null) {
+                    var request = Glide.with(context)
+                            .asBitmap()
+                            .load(model)
+                            .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY);
+                    if (Preferences.isDataSavingMode() && !(model instanceof CoverArtRequest)) {
+                        request = request.onlyRetrieveFromCache(true);
+                    }
+                    Bitmap cover = request
+                            .centerCrop()
+                            .submit(ICON_VISIBLE_SIZE, ICON_VISIBLE_SIZE)
+                            .get();
+                    if (cover != null) {
+                        Bitmap icon = toAdaptive(cover);
+                        if (pinned) drawPinBadge(context, icon);
+                        return IconCompat.createWithAdaptiveBitmap(icon);
+                    }
                 }
             } catch (Exception e) {
                 Log.d(TAG, "No cover for shortcut " + item.getId(), e);

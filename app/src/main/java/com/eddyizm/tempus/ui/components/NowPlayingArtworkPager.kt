@@ -107,7 +107,7 @@ fun NowPlayingArtworkPager(
                 .clip(RoundedCornerShape(cornerRadius)),
             contentAlignment = Alignment.Center
         ) {
-            SongArtwork(coverArtId = null, title = null)
+            SongArtwork(trackId = null, albumId = null, coverArtId = null, title = null)
         }
         return
     }
@@ -147,7 +147,12 @@ fun NowPlayingArtworkPager(
                 RadioArtwork(artworkUri = radioArtworkUri, coverArtId = radioCoverArtId)
             } else {
                 val song = queue.getOrNull(page)
-                SongArtwork(coverArtId = song?.coverArtId, title = song?.title)
+                SongArtwork(
+                    trackId = song?.id,
+                    albumId = song?.albumId,
+                    coverArtId = song?.coverArtId,
+                    title = song?.title
+                )
             }
         }
     }
@@ -156,10 +161,17 @@ fun NowPlayingArtworkPager(
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun SongArtwork(
+    trackId: String?,
+    albumId: String?,
     coverArtId: String?,
     title: String?
 ) {
-    if (coverArtId.isNullOrEmpty()) {
+    val cleanCoverArtId = coverArtId?.takeIf { it.isNotEmpty() }
+    val cleanTrackId = trackId?.takeIf { it.isNotEmpty() }
+    val cleanAlbumId = albumId?.takeIf { it.isNotEmpty() }
+    val hasUsableTrackOrAlbum = Preferences.isExperimentalCoverArtCacheEnabled()
+        && (cleanTrackId != null || cleanAlbumId != null)
+    if (cleanCoverArtId == null && !hasUsableTrackOrAlbum) {
         Image(
             painter = painterResource(id = R.drawable.ic_placeholder_song),
             contentDescription = title,
@@ -170,17 +182,31 @@ private fun SongArtwork(
     }
 
     val dataSaving = rememberDataSavingMode()
+    val model = CustomGlideRequest.createModel(
+        cleanTrackId,
+        cleanAlbumId,
+        cleanCoverArtId,
+        Preferences.getImageSize()
+    ) ?: run {
+        Image(
+            painter = painterResource(id = R.drawable.ic_placeholder_song),
+            contentDescription = title,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        return
+    }
 
     GlideImage(
-        model = CustomGlideRequest.createUrl(coverArtId, Preferences.getImageSize()),
+        model = model,
         contentDescription = title,
         modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,
         requestBuilderTransform = { request ->
             var transformed = request
-                .signature(ObjectKey(coverArtId))
+                .signature(ObjectKey(cleanCoverArtId ?: cleanTrackId ?: cleanAlbumId ?: 0))
                 .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY)
-            if (dataSaving) {
+            if (dataSaving && model !is com.eddyizm.tempus.glide.CoverArtRequest) {
                 transformed = transformed.onlyRetrieveFromCache(true)
             }
             transformed

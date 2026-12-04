@@ -110,16 +110,45 @@ public class CustomGlideRequest {
         return uri.toString();
     }
 
+    @Nullable
+    public static String tryCreateUrl(@Nullable String item, int size) {
+        if (item == null) {
+            return null;
+        }
+        try {
+            if (App.getSubsonicClientInstance(false) == null) {
+                return null;
+            }
+            return createUrl(item, size);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    @Nullable
+    public static Object createModel(String coverArtId, int size) {
+        return createModel(null, null, coverArtId, size);
+    }
+
+    @Nullable
+    public static Object createModel(String trackId, String albumId, String coverArtId, int size) {
+        if (Preferences.isExperimentalCoverArtCacheEnabled()) {
+            CoverArtRequest request = CoverArtRequest.fromTrack(trackId, albumId, coverArtId, size);
+            return request.hasAnyId() ? request : null;
+        }
+        return coverArtId != null ? createUrl(coverArtId, size) : null;
+    }
+
     public static void loadAlbumArtBitmap(Context context,
                                           String coverId,
                                           int size,
                                           CustomTarget<Bitmap> target) {
-        String url = createUrl(coverId, size);
+        Object model = createModel(coverId, size);
         var builder = Glide.with(context)
                 .asBitmap()
-                .load(url)
+                .load(model)
                 .apply(createRequestOptions(context, coverId, ResourceType.Album));
-        if (Preferences.isDataSavingMode()) {
+        if (Preferences.isDataSavingMode() && !(model instanceof CoverArtRequest)) {
             builder = builder.onlyRetrieveFromCache(true);
         }
         builder.into(target);
@@ -127,13 +156,13 @@ public class CustomGlideRequest {
 
     public static class Builder {
         private final RequestManager requestManager;
-        private String item;
+        private Object item;
 
         private Builder(Context context, String item, ResourceType type) {
             this.requestManager = Glide.with(context);
 
             if (item != null) {
-                this.item = createUrl(item, Preferences.getImageSize());
+                this.item = createModel(item, Preferences.getImageSize());
             }
 
             requestManager.applyDefaultRequestOptions(createRequestOptions(context, item, type));
@@ -147,7 +176,7 @@ public class CustomGlideRequest {
             RequestBuilder<Drawable> builder = requestManager
                     .load(item)
                     .transition(DrawableTransitionOptions.withCrossFade());
-            if (Preferences.isDataSavingMode()) {
+            if (Preferences.isDataSavingMode() && !(item instanceof CoverArtRequest)) {
                 builder = builder.onlyRetrieveFromCache(true);
             }
             return builder;

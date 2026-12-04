@@ -17,6 +17,7 @@ import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.databinding.DialogDeleteDownloadStorageBinding;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.DownloadRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.util.DownloadUtil;
 import com.eddyizm.tempus.util.ExternalAudioReader;
 import com.eddyizm.tempus.util.ExternalDownloadMetadataStore;
@@ -73,13 +74,17 @@ public class DeleteDownloadStorageDialog extends DialogFragment {
                                 }
                             }
 
+                            java.util.ArrayList<Download> removedDownloads = new java.util.ArrayList<>();
                             for (DocumentFile file : directory.listFiles()) {
                                 String fileUri = file.getUri().toString();
                                 if (trackedFilesMap.containsKey(fileUri)) {
+                                    Download removed = trackedFilesMap.get(fileUri);
                                     file.delete();
-                                    new DownloadRepository().delete(trackedFilesMap.get(fileUri).getId());
+                                    new DownloadRepository().delete(removed.getId());
+                                    removedDownloads.add(removed);
                                 }
                             }
+                            DownloaderManager.removeCoverArtPinsForDownloads(context, removedDownloads);
                         }
                         ExternalAudioReader.refreshCache();
                         ExternalDownloadMetadataStore.clear();
