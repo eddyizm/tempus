@@ -341,9 +341,9 @@ private fun QueueArtwork(
     val placeholder = placeholder(placeholderContent)
     val dataSaving = rememberDataSavingMode()
     val model = artworkUri ?: CustomGlideRequest.createModel(
-        trackId,
-        albumId,
-        coverArtId,
+        trackId?.takeIf { it.isNotEmpty() },
+        albumId?.takeIf { it.isNotEmpty() },
+        coverArtId?.takeIf { it.isNotEmpty() },
         size
     )
 
