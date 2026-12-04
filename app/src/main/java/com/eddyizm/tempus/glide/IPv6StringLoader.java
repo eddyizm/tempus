@@ -44,7 +44,27 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
         if (!handles(model)) {
             return null;
         }
-        return new LoadData<>(new ObjectKey(model), new IPv6StreamFetcher(client, model));
+        return new LoadData<>(new ObjectKey(cacheKeyFor(model)), new IPv6StreamFetcher(client, model));
+    }
+
+    /**
+     * The cache key for an image URL. Subsonic token auth puts a fresh random salt (s) and token (t) in every
+     * getCoverArt URL each time the app starts, so keying on the full URL turned every restart into a cache miss
+     * and re-downloaded every cover. The login params (s, t, p, v, c) are left out of the key: same user, id and
+     * size = same picture. Other URLs are used as they are.
+     */
+    static String cacheKeyFor(String url) {
+        int q = url.indexOf('?');
+        if (q < 0 || !url.contains("getCoverArt")) return url;
+        StringBuilder out = new StringBuilder(url.length()).append(url, 0, q);
+        char sep = '?';
+        for (String part : url.substring(q + 1).split("&")) {
+            if (part.startsWith("s=") || part.startsWith("t=") || part.startsWith("p=")
+                    || part.startsWith("v=") || part.startsWith("c=")) continue;
+            out.append(sep).append(part);
+            sep = '&';
+        }
+        return out.toString();
     }
 
     private static class IPv6StreamFetcher implements DataFetcher<InputStream> {
