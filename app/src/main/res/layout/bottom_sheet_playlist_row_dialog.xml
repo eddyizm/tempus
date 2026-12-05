@@ -54,6 +54,22 @@
                 app:layout_constraintStart_toEndOf="@+id/playlist_cover_image_view"
                 app:layout_constraintTop_toBottomOf="@+id/playlist_title_text_view" />
 
+            <ToggleButton
+                android:id="@+id/button_favorite"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/button_favorite_selector"
+                android:checked="false"
+                android:foreground="?android:attr/selectableItemBackgroundBorderless"
+                android:gravity="center_vertical"
+                android:text=""
+                android:textOff=""
+                android:textOn=""
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
         </androidx.constraintlayout.widget.ConstraintLayout>
 
         <LinearLayout
@@ -167,37 +183,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/menu_edit_playlist_details_button" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/pin_row"
-                style="@style/BottomSheetIconRow">
-
-                <ImageView
-                    style="@style/BottomSheetIconRowIcon"
-                    android:src="@drawable/ic_favorites_outlined" />
-
-                <TextView
-                    style="@style/LabelMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/menu_pin_button" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/unpin_row"
-                style="@style/BottomSheetIconRow"
-                android:visibility="gone">
-
-                <ImageView
-                    style="@style/BottomSheetIconRowIcon"
-                    android:src="@drawable/ic_favorite" />
-
-                <TextView
-                    style="@style/LabelMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/menu_unpin_button" />
             </LinearLayout>
 
             <LinearLayout
