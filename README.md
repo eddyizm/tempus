@@ -67,6 +67,7 @@ Please note the two variants in the release assets include release/debug and 32/
 - **Sleek and Intuitive UI**: Enjoy a clean and user-friendly interface designed to enhance your music listening experience, tailored to your preferences and listening history.
 - **Browse and Search**: Easily navigate through your music library using various browsing and searching options, including artists, albums, genres, playlists, decades and more.
 - **Streaming and Offline Mode**: Stream music directly from your Subsonic server. Offline mode is currently under active development and may have limitations when using multiple servers.
+- **Auto Download**: New experimental feature to save every successfully streamed song to download are for offline usage and save bandwidth.
 - **Playlist Management**: Create, edit, and manage playlists to curate your perfect music collection.
 - **Gapless Playback**: Experience uninterrupted playback with gapless listening mode.
 - **ReplayGain**: Volume normalization, preamp offset and clipping prevention if your metadata provide the information.
