@@ -96,6 +96,21 @@ class SyncBitmapLoader(
         return request.submit(MAX_ART_SIZE, MAX_ART_SIZE).get()
     }
 
+    // Media3 asks once per metadata change, so a failed fetch would leave the whole track without art.
+    private fun fetchWithRetry(uri: Uri): Bitmap {
+        var attempt = 1
+        while (true) {
+            try {
+                return fetchBitmap(resolveModel(uri))
+            } catch (e: Exception) {
+                if (attempt >= FETCH_ATTEMPTS || Preferences.isDataSavingMode()) throw e
+                Log.w(TAG, "Artwork fetch $attempt failed for $uri, retrying", e)
+                Thread.sleep(RETRY_DELAY_MS * attempt)
+                attempt++
+            }
+        }
+    }
+
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
         cache.get(uri)?.let {
             return Futures.immediateFuture(it)
@@ -103,8 +118,7 @@ class SyncBitmapLoader(
         val future = SettableFuture.create<Bitmap>()
         executor.execute {
             try {
-                val model = resolveModel(uri)
-                val bitmap = fetchBitmap(model)
+                val bitmap = fetchWithRetry(uri)
                 cache.put(uri, bitmap)
                 future.set(bitmap)
             } catch (e: Exception) {
@@ -144,5 +158,7 @@ class SyncBitmapLoader(
         // Cap decode dimensions: album art over AVRCP only needs a modest cover
         // image, and bounding this keeps the LRU cache's worst-case heap small.
         private const val MAX_ART_SIZE = 512
+        private const val FETCH_ATTEMPTS = 3
+        private const val RETRY_DELAY_MS = 1000L
     }
 }
