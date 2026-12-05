@@ -128,8 +128,7 @@
 
         <LinearLayout
             android:id="@+id/download_all_row"
-            style="@style/BottomSheetIconRow"
-            android:visibility="gone">
+            style="@style/BottomSheetIconRow">
 
             <ImageView
                 style="@style/BottomSheetIconRowIcon"
