@@ -38,6 +38,8 @@ class SyncBitmapLoader(
 
     private val cache = LruCache<Uri, Bitmap>(CACHE_SIZE)
     private val prewarmingUris = ConcurrentHashMap.newKeySet<Uri>()
+    // Media3 asks for the same cover 2-3 times per track change; they share one load.
+    private val loading = ConcurrentHashMap<Uri, ListenableFuture<Bitmap>>()
     private val executor: ExecutorService = Executors.newFixedThreadPool(2)
 
     override fun supportsMimeType(mimeType: String): Boolean {
@@ -115,7 +117,9 @@ class SyncBitmapLoader(
         cache.get(uri)?.let {
             return Futures.immediateFuture(it)
         }
+        loading[uri]?.let { return Futures.nonCancellationPropagating(it) }
         val future = SettableFuture.create<Bitmap>()
+        loading.putIfAbsent(uri, future)?.let { return Futures.nonCancellationPropagating(it) }
         executor.execute {
             try {
                 val bitmap = fetchWithRetry(uri)
@@ -123,9 +127,11 @@ class SyncBitmapLoader(
                 future.set(bitmap)
             } catch (e: Exception) {
                 future.setException(e)
+            } finally {
+                loading.remove(uri, future)
             }
         }
-        return future
+        return Futures.nonCancellationPropagating(future)
     }
 
     fun prewarm(uri: Uri) {
