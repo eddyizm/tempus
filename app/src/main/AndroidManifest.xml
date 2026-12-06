@@ -48,18 +48,41 @@
             android:taskAffinity=""
             android:theme="@style/AppTheme.Translucent" />
 
-        <!-- UPnP renderers as media routes. Exported so the system binds it and lists them in its
-             output switcher. The provider refuses controllers for any other app. -->
+        <!-- UPnP renderers as media routes, Android 11 and up. Exported so the system binds it and
+             lists them in its output switcher; the provider refuses controllers for any other app.
+             Only the MediaRoute2 action, so other apps' MediaRouters cannot bind it directly, and
+             SELF_SCAN_ONLY (Android 14 and up) keeps the system from binding it when another app
+             looks for routes. Disabled until UPnP is turned on, see UpnpRouteServices. -->
         <service
             android:name=".upnp.UpnpRouteProviderService"
+            android:enabled="false"
             android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+                <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
+            </intent-filter>
+        </service>
+
+        <!-- The same routes for the app's own MediaRouter below Android 11. -->
+        <service
+            android:name=".upnp.UpnpLocalRouteProviderService"
+            android:enabled="false"
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.media.MediaRouteProviderService" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.media.MediaRoute2ProviderService" />
-            </intent-filter>
         </service>
+
+        <!-- Lets a Play from a headset, the car or the system's media controls start the app again
+             after Android stopped it, continuing the saved queue (onPlaybackResumption). Some
+             phones also only offer an app for casting from their output switcher when it has one. -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <!-- Turns on media transfer, so routes picked in the system output switcher reach the app. -->
         <receiver

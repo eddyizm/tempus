@@ -292,50 +292,66 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
         // large saved queue froze the UI on launch (#600).
         Thread {
-            while (ConnectionUtil.pingsOutstanding()) {
-                if (serviceDestroyed) return@Thread
-                Thread.sleep(25)
-            }
-
-            val addressWhenMapped = Preferences.getInUseServerAddress()
-            val queueRepository = QueueRepository()
-            val storedQueue = queueRepository.media
-            if (storedQueue.isNullOrEmpty()) return@Thread
-
-            val mediaItems = MappingUtil.mapMediaItems(storedQueue)
-            if (mediaItems.isEmpty()) return@Thread
-
-            val lastPlayed = try {
-                queueRepository.lastPlayedMedia
-            } catch (_: Exception) {
-                null
-            }
-
-            var lastIndex = 0
-            var lastPosition = 0L
-
-            if (lastPlayed != null) {
-                val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
-                if (found >= 0) {
-                    lastIndex = found
-                    lastPosition = MediaManager.resumePosition(lastPlayed)
-                }
-            }
+            val stored = loadStoredQueue() ?: return@Thread
 
             widgetUpdateHandler.post {
                 // onDestroy may have released the player while this queue was still mapping, and
                 // the mediaItemCount check below cannot detect a released player, so bail first.
                 if (serviceDestroyed) return@post
                 if (player.mediaItemCount > 0) return@post
-                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
+                if (stored.serverAddress != Preferences.getInUseServerAddress()) {
                     restorePlayerFromQueue(player)
                     return@post
                 }
-                player.setMediaItems(mediaItems, lastIndex, lastPosition)
+                player.setMediaItems(stored.items, stored.startIndex, stored.startPositionMs)
                 player.prepare()
                 updateWidget(player)
             }
         }.start()
+    }
+
+    class StoredQueue(
+        val items: List<MediaItem>,
+        val startIndex: Int,
+        val startPositionMs: Long,
+        val serverAddress: String?
+    )
+
+    /**
+     * The saved queue at the song and position last played, or null when there is none. Blocks: waits for the server
+     * pings, so the songs' addresses point at the server in use, and looks each song up. Never on the main thread.
+     */
+    fun loadStoredQueue(): StoredQueue? {
+        while (ConnectionUtil.pingsOutstanding()) {
+            if (serviceDestroyed) return null
+            Thread.sleep(25)
+        }
+
+        val addressWhenMapped = Preferences.getInUseServerAddress()
+        val queueRepository = QueueRepository()
+        val storedQueue = queueRepository.media
+        if (storedQueue.isNullOrEmpty()) return null
+
+        val mediaItems = MappingUtil.mapMediaItems(storedQueue)
+        if (mediaItems.isEmpty()) return null
+
+        val lastPlayed = try {
+            queueRepository.lastPlayedMedia
+        } catch (_: Exception) {
+            null
+        }
+
+        var lastIndex = 0
+        var lastPosition = 0L
+
+        if (lastPlayed != null) {
+            val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
+            if (found >= 0) {
+                lastIndex = found
+                lastPosition = MediaManager.resumePosition(lastPlayed)
+            }
+        }
+        return StoredQueue(mediaItems, lastIndex, lastPosition, addressWhenMapped)
     }
 
     private var lastRadioArtist: String? = null

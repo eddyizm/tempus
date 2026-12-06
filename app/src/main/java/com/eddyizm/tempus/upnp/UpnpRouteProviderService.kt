@@ -8,9 +8,10 @@ import com.eddyizm.tempus.util.Preferences
 
 /**
  * Offers the renderers as a service, so the system lists them in its output switcher (Android 11 and up,
- * through MediaTransferReceiver) and the app's own MediaRouter reaches them the same way on every version.
+ * through MediaTransferReceiver), and the app's own MediaRouter reaches them through the system there.
+ * Enabled only while UPnP is on, see [UpnpRouteServices].
  */
-class UpnpRouteProviderService : MediaRouteProviderService() {
+open class UpnpRouteProviderService : MediaRouteProviderService() {
 
     private var provider: UpnpRouteProvider? = null
 
@@ -40,3 +41,9 @@ class UpnpRouteProviderService : MediaRouteProviderService() {
         super.onDestroy()
     }
 }
+
+/**
+ * The same provider for the app's own MediaRouter below Android 11, which has no output switcher to offer it to.
+ * Not exported, so other apps cannot bind it and start a search.
+ */
+class UpnpLocalRouteProviderService : UpnpRouteProviderService()
