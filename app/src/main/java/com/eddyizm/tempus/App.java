@@ -32,6 +32,8 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
 
+        com.eddyizm.tempus.tv.TvSupport.install(this);
+
         // Capture crash logs
         CaocConfig.Builder.create()
                 .backgroundMode(CaocConfig.BACKGROUND_MODE_SHOW_CUSTOM) //default: CaocConfig.BACKGROUND_MODE_SHOW_CUSTOM

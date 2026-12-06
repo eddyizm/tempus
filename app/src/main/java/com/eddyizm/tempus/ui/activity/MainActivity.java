@@ -113,6 +113,7 @@ public class MainActivity extends BaseActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (com.eddyizm.tempus.lan.LanRemoteVolume.dispatch(event)) return true;
+        if (com.eddyizm.tempus.tv.TvSupport.handleMenuKey(this, event)) return true;
         return super.dispatchKeyEvent(event);
     }
 

@@ -1,0 +1,30 @@
+name: Android TV APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-tv]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: chmod +x gradlew && ./gradlew assembleDegoogledDebug
+      - name: Publish APK to the tv-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp "$(find app/build/outputs/apk/degoogled/debug -name '*.apk' | head -n1)" tempus-tv.apk
+          gh release view tv-latest >/dev/null 2>&1 || gh release create tv-latest --prerelease --title "Android TV build" --notes "Latest TV build" --target "$GITHUB_SHA"
+          gh release upload tv-latest tempus-tv.apk --clobber
