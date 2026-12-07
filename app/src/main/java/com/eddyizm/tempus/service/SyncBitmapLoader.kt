@@ -7,10 +7,14 @@ import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import android.util.LruCache
+import android.view.ContextThemeWrapper
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import com.bumptech.glide.Glide
 import com.bumptech.glide.signature.ObjectKey
+import com.eddyizm.tempus.R
 import com.eddyizm.tempus.glide.CustomGlideRequest
 import com.eddyizm.tempus.provider.AlbumArtContentProvider
 import com.eddyizm.tempus.util.Preferences
@@ -38,9 +42,13 @@ class SyncBitmapLoader(
 
     private val cache = LruCache<Uri, Bitmap>(CACHE_SIZE)
     private val prewarmingUris = ConcurrentHashMap.newKeySet<Uri>()
-    // Media3 asks for the same cover 2-3 times per track change; they share one load.
-    private val loading = ConcurrentHashMap<Uri, ListenableFuture<Bitmap>>()
     private val executor: ExecutorService = Executors.newFixedThreadPool(2)
+
+    /** Shown when a cover fails to load. Never cached, so the next load asks the server again. */
+    private val placeholder: Bitmap by lazy {
+        val themed = ContextThemeWrapper(context, R.style.AppTheme)
+        AppCompatResources.getDrawable(themed, R.drawable.ic_placeholder_song)!!.toBitmap(MAX_ART_SIZE, MAX_ART_SIZE)
+    }
 
     override fun supportsMimeType(mimeType: String): Boolean {
         return mimeType.startsWith("image/")
@@ -98,40 +106,23 @@ class SyncBitmapLoader(
         return request.submit(MAX_ART_SIZE, MAX_ART_SIZE).get()
     }
 
-    // Media3 asks once per metadata change, so a failed fetch would leave the whole track without art.
-    private fun fetchWithRetry(uri: Uri): Bitmap {
-        var attempt = 1
-        while (true) {
-            try {
-                return fetchBitmap(resolveModel(uri))
-            } catch (e: Exception) {
-                if (attempt >= FETCH_ATTEMPTS || Preferences.isDataSavingMode()) throw e
-                Log.w(TAG, "Artwork fetch $attempt failed for $uri, retrying", e)
-                Thread.sleep(RETRY_DELAY_MS * attempt)
-                attempt++
-            }
-        }
-    }
-
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
         cache.get(uri)?.let {
             return Futures.immediateFuture(it)
         }
-        loading[uri]?.let { return Futures.nonCancellationPropagating(it) }
         val future = SettableFuture.create<Bitmap>()
-        loading.putIfAbsent(uri, future)?.let { return Futures.nonCancellationPropagating(it) }
         executor.execute {
             try {
-                val bitmap = fetchWithRetry(uri)
+                val model = resolveModel(uri)
+                val bitmap = fetchBitmap(model)
                 cache.put(uri, bitmap)
                 future.set(bitmap)
             } catch (e: Exception) {
-                future.setException(e)
-            } finally {
-                loading.remove(uri, future)
+                Log.w(TAG, "Artwork load failed for $uri", e)
+                future.set(placeholder)
             }
         }
-        return Futures.nonCancellationPropagating(future)
+        return future
     }
 
     fun prewarm(uri: Uri) {
@@ -164,7 +155,5 @@ class SyncBitmapLoader(
         // Cap decode dimensions: album art over AVRCP only needs a modest cover
         // image, and bounding this keeps the LRU cache's worst-case heap small.
         private const val MAX_ART_SIZE = 512
-        private const val FETCH_ATTEMPTS = 3
-        private const val RETRY_DELAY_MS = 1000L
     }
 }
