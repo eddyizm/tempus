@@ -113,11 +113,14 @@ public class MusicUtil {
     }
 
     public static Uri getDownloadUri(String id) {
+        return getDownloadUri(id, new DownloadRepository().getDownload(id));
+    }
+
+    /** {@link #getDownloadUri(String)} with the song's row, or null, already looked up. */
+    public static Uri getDownloadUri(String id, Download download) {
         StringBuilder uri = new StringBuilder();
 
-        Download download = new DownloadRepository().getDownload(id);
-
-        if (download == null || download.getDownloadUri().isEmpty()) {
+        if (download == null || download.getDownloadUri() == null || download.getDownloadUri().isEmpty()) {
             Map<String, String> params = App.getSubsonicClientInstance(false).getParams();
 
             uri.append(App.getSubsonicClientInstance(false).getUrl());
@@ -261,6 +264,22 @@ public class MusicUtil {
         }
 
         return "";
+    }
+
+    /**
+     * Artist to show beneath a song title. A song whose artist is the album artist would repeat
+     * the album context, so it gets no subtitle.
+     */
+    public static String getSongArtistSubtitle(Child song) {
+        if (song == null) return null;
+
+        String artist = song.getArtist() == null ? null : song.getArtist().trim();
+        if (artist == null || artist.isEmpty()) return null;
+
+        String albumArtist = song.getAlbumArtist() == null ? null : song.getAlbumArtist().trim();
+        if (albumArtist != null && albumArtist.equalsIgnoreCase(artist)) return null;
+
+        return artist;
     }
 
     public static String forceReadableString(String string) {
@@ -414,6 +433,56 @@ public class MusicUtil {
                 getBitratePreferenceForDownload());
     }
 
+    private static final Pattern QUERY_FORMAT_PATTERN = Pattern.compile("[?&]format=([^&]+)");
+    private static final Pattern QUERY_BITRATE_PATTERN = Pattern.compile("[?&]maxBitRate=([^&]+)");
+
+    /**
+     * Rewrites suffix/contentType/bitrate on a Download row using the format and
+     * maxBitRate baked into the download URI at queue time rather than the current
+     * preferences, so mid-batch preference changes cannot cause a mismatch.
+     *
+     * Falls back to no-op when the URI has no format param (raw / server-priority download).
+     *
+     * @return true when a non-raw transcode format was applied
+     */
+    public static boolean applyTranscodeMetadataFromUri(Download download, String downloadUri) {
+        if (download == null || downloadUri == null) return false;
+
+        String format = null;
+        String maxBitRate = null;
+
+        Matcher formatMatcher = QUERY_FORMAT_PATTERN.matcher(downloadUri);
+        if (formatMatcher.find()) {
+            format = formatMatcher.group(1);
+        }
+
+        Matcher bitrateMatcher = QUERY_BITRATE_PATTERN.matcher(downloadUri);
+        if (bitrateMatcher.find()) {
+            maxBitRate = bitrateMatcher.group(1);
+        }
+
+        if (format == null || format.equals("raw")) return false;
+
+        applyTranscodeMetadata(download, format, maxBitRate);
+        return true;
+    }
+
+    public static void applyBitrateFromUri(Download download, String downloadUri) {
+        if (download == null || downloadUri == null) return;
+
+        Matcher bitrateMatcher = QUERY_BITRATE_PATTERN.matcher(downloadUri);
+        if (bitrateMatcher.find()) {
+            String maxBitRate = bitrateMatcher.group(1);
+            try {
+                int parsed = Integer.parseInt(maxBitRate);
+                if (parsed > 0) {
+                    download.setBitrate(parsed);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
     // The same rewrite, for a caller that knows the format and ceiling a file was actually fetched
     // with rather than the ones configured now.
     public static void applyTranscodeMetadata(Download download, String format, String maxBitRate) {
@@ -421,13 +490,11 @@ public class MusicUtil {
         if (format == null || format.equals("raw")) return;
 
         download.setSuffix(format);
-        // Moves with the suffix, since the track info dialog reads it.
         String mime = audioMimeTypeForFormat(format);
         if (mime != null) download.setContentType(mime);
         download.setSamplingRate(null);
         download.setBitDepth(null);
 
-        // maxBitRate is the configured ceiling; "0" means no limit, so the real bitrate is unknown.
         Integer bitrate = null;
         try {
             int parsed = Integer.parseInt(maxBitRate);

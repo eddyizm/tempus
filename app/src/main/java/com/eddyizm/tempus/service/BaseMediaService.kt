@@ -6,12 +6,14 @@ import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +44,7 @@ import com.eddyizm.tempus.equalizer.ParametricEqAudioProcessor
 import androidx.mediarouter.media.MediaRouter
 import com.eddyizm.tempus.repository.QueueRepository
 import com.eddyizm.tempus.subsonic.base.ApiResponse
+import com.eddyizm.tempus.subsonic.models.NowPlayingEntry
 import com.eddyizm.tempus.subsonic.utils.CacheUtil
 import com.eddyizm.tempus.upnp.UpnpControlPoint
 import com.eddyizm.tempus.upnp.UpnpDevice
@@ -51,6 +54,9 @@ import com.eddyizm.tempus.upnp.UpnpRoutesGate
 import com.eddyizm.tempus.ui.activity.MainActivity
 import com.eddyizm.tempus.util.*
 import com.eddyizm.tempus.util.SleepTimerManager
+import com.eddyizm.tempus.widget.WidgetPartialUpdater
+import com.eddyizm.tempus.widget.WidgetRefresh
+import com.eddyizm.tempus.widget.WidgetState
 import com.eddyizm.tempus.widget.WidgetUpdateManager
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
@@ -76,6 +82,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         const val ACTION_BIND_EQUALIZER = "com.eddyizm.tempus.service.BIND_EQUALIZER"
         const val ACTION_EQUALIZER_UPDATED = "com.eddyizm.tempus.service.EQUALIZER_UPDATED"
         const val ACTION_RELOAD_EQUALIZER = "com.eddyizm.tempus.service.ACTION_RELOAD_EQUALIZER"
+        private const val PREWARM_WINDOW_SIZE = 5
         var activeBrowserCount = 0
     }
 
@@ -90,11 +97,14 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private val parametricEqProcessor = ParametricEqAudioProcessor()
     private val widgetUpdateHandler = Handler(Looper.getMainLooper())
     private var widgetUpdateScheduled = false
+    private var lastWidgetFullUpdateAt = 0L
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     // Set in onDestroy. restorePlayerFromQueue maps the saved queue on a background thread and
     // posts the player calls back to this handler; if the service is destroyed mid map (the app
     // swiped away during launch), that post must not touch the now released player.
     @Volatile private var serviceDestroyed = false
     private var lastResumeSaveAt = 0L
+    private var finishedMediaId: String? = null
     private val widgetUpdateRunnable = object : Runnable {
         override fun run() {
             val player = mediaLibrarySession.player
@@ -109,7 +119,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 lastResumeSaveAt = now
                 MediaManager.setResumePoint(player.currentMediaItem, player.currentPosition)
             }
-            updateWidget(player)
+            tickWidget(player, now)
             widgetUpdateHandler.postDelayed(this, WIDGET_UPDATE_INTERVAL_MS)
         }
     }
@@ -160,13 +170,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // clearMediaItems() + setMediaItems() over the live player, which discards the
         // active item's forward buffer and forces a re-prepare on every WiFi<->cellular
         // switch — an audible ~0.5s gap (and, on some devices, the failed re-prepare that
-        // #682 recovers from). Instead, replace only the non-current items, and only when
-        // the resolved URI actually changed, so the active item is never touched while
+        // #682 recovers from). Instead, replace only items after the current one, from the
+        // first to the last whose resolved URI changed, so the active item is never touched while
         // upcoming tracks still pick up the new network's transcoding settings.
 
         // Threading: the heavy computation (MappingUtil + isDownloaded) runs on a background
         // thread to avoid blocking the main thread. Only items from current+1 onward are
-        // processed — already-played items are skipped. replaceMediaItem() is dispatched back
+        // processed — already-played items are skipped. replaceMediaItems() is dispatched back
         // to the main thread via widgetUpdateHandler. The guard i < player.mediaItemCount protects
         // against queue changes during the background computation.
 
@@ -194,15 +204,21 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         Futures.addCallback(future, object : FutureCallback<List<Pair<Int, MediaItem>>> {
             override fun onSuccess(updates: List<Pair<Int, MediaItem>>) {
                 widgetUpdateHandler.post {
-                    // Same hazard as restorePlayerFromQueue: the mapping runs on a background
-                    // thread, so this post can land after onDestroy released the player.
                     if (serviceDestroyed) return@post
-                    updates.forEach { (i, mapped) ->
-                        if (i > player.currentMediaItemIndex
+                    val valid = updates.filter { (i, mapped) ->
+                        i > player.currentMediaItemIndex
                             && i < player.mediaItemCount
-                            && player.getMediaItemAt(i).mediaId == mapped.mediaId) {
-                            player.replaceMediaItem(i, mapped)
-                        }
+                            && player.getMediaItemAt(i).mediaId == mapped.mediaId
+                    }
+                    if (valid.isEmpty()) return@post
+                    val byIndex = valid.toMap()
+                    val from = valid.first().first
+                    val to = valid.last().first + 1
+                    val items = (from until to).map { byIndex[it] ?: player.getMediaItemAt(it) }
+                    if (items.all { it.localConfiguration != null }) {
+                        player.replaceMediaItems(from, to, items)
+                    } else {
+                        valid.forEach { (i, mapped) -> player.replaceMediaItem(i, mapped) }
                     }
                 }
             }
@@ -335,6 +351,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private var restartableUntilMs = 0L
     private val restartAfterErrorWindowMs = 60_000L
 
+    // The track the server is tracking a playback session for, opened by starting and closed by stopped.
+    // Shared across players, so moving playback to Cast or UPnP continues the same session.
+    private var playbackSessionMediaId: String? = null
+
     fun initializePlayerListener(player: Player) {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -370,6 +390,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     scheduleQueueSync()
                 }
                 ReplayGainUtil.applyGain(player, mediaItem)
+                try {
+                    ReplayGainUtil.prefetchQueueGains(player)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "prefetchQueueGains failed: $t")
+                }
 
                 // --- Add for AA : Constants.AA_START_INDEX if présent ---
                 val extras = mediaItem.mediaMetadata.extras
@@ -419,6 +444,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
                 updateWidget(player)
                 QueuePreloader.preload(this@BaseMediaService, player)
+                reportPlaybackState(player)
+                prewarmUpcomingArtwork(player)
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -430,12 +457,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     Log.w(TAG, "prefetchQueueGains failed: $t")
                 }
                 QueuePreloader.preload(this@BaseMediaService, player)
-                if (timeline.isEmpty) return
-                val window = Timeline.Window()
-                for (i in 0 until timeline.windowCount) {
-                    timeline.getWindow(i, window)
-                    window.mediaItem.mediaMetadata.artworkUri?.let { bitmapLoader.prewarm(it) }
-                }
+                prewarmUpcomingArtwork(player)
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -570,11 +592,14 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.d(TAG, "onIsPlayingChanged " + player.currentMediaItemIndex + " isPlaying=" + isPlaying)
-                if (isPlaying) hasPlayedSinceRestore = true
+                if (isPlaying) {
+                    hasPlayedSinceRestore = true
+                    finishedMediaId = null
+                }
                 if (!isPlaying) {
                     MediaManager.setResumePoint(
                         player.currentMediaItem,
-                        player.currentPosition
+                        if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
                     )
                     // Auto-push the queue + position to the server so resume works
                     // without a manual button press.
@@ -594,20 +619,22 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     queueSyncHandler.removeCallbacks(queueSyncRunnable)
                 }
                 updateWidget(player)
+                reportPlaybackState(player)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 Log.d(TAG, "onPlaybackStateChanged")
                 super.onPlaybackStateChanged(playbackState)
                 if (playbackState != Player.STATE_IDLE) stoppedSinceError = false
-                if (!player.hasNextMediaItem() &&
-                    playbackState == Player.STATE_ENDED &&
-                    player.mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC
-                ) {
-                    MediaManager.scrobble(player.currentMediaItem, true)
-                    MediaManager.saveChronology(player.currentMediaItem)
+                if (!player.hasNextMediaItem() && playbackState == Player.STATE_ENDED) {
+                    if (player.mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
+                        MediaManager.scrobble(player.currentMediaItem, true)
+                        MediaManager.saveChronology(player.currentMediaItem)
+                        promotePlayedTrack(player.currentMediaItem, "queue_ended")
+                    }
                     // Last track played to completion - drop it from Continue listening.
                     MediaManager.deleteResumePoint(player.currentMediaItem)
+                    finishedMediaId = player.currentMediaItem?.mediaId
                 }
                 updateWidget(player)
             }
@@ -619,7 +646,18 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             ) {
                 Log.d(TAG, "onPositionDiscontinuity reason=$reason old=${oldPosition.mediaItemIndex} new=${newPosition.mediaItemIndex}")
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) scheduleQueueSync()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    scheduleQueueSync()
+                    updateWidgetTiming(player)
+                }
+                // Close the old track's session whenever playback leaves it, including repeat-one
+                // restarts and a cleared queue; a seek within the track moves the server's position.
+                val oldItem = oldPosition.mediaItem
+                if (oldItem != null && (oldItem != newPosition.mediaItem || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION)) {
+                    endPlaybackSession(oldItem, oldPosition.positionMs, player.playbackParameters.speed)
+                } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    reportPlaybackState(player)
+                }
                 // Save the resume point of the track we're leaving whenever we move to a
                 // different track, so coming back to it later resumes where it was. (Pause
                 // is handled separately in onIsPlayingChanged; this covers switching tracks
@@ -629,9 +667,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex &&
                     reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                     oldPosition.mediaItem?.let {
-                        MediaManager.setResumePoint(it, oldPosition.positionMs)
+                        if (it.mediaId != finishedMediaId) {
+                            MediaManager.setResumePoint(it, oldPosition.positionMs)
+                        }
                     }
                 }
+                finishedMediaId = null
 
                 // Re-apply gain whenever we stay on the same track for any reason
                 // except an automatic transition to the next track.
@@ -651,6 +692,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     if (oldPosition.mediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(oldPosition.mediaItem, true)
                         MediaManager.saveChronology(oldPosition.mediaItem)
+                        promotePlayedTrack(oldPosition.mediaItem, "auto_transition")
                     }
                     // The old track played to completion - drop it from Continue listening.
                     MediaManager.deleteResumePoint(oldPosition.mediaItem)
@@ -665,6 +707,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                         if (MediaManager.meetsScrobbleThreshold(oldPosition.positionMs, durationMs)) {
                             MediaManager.scrobble(oldPosition.mediaItem, true)
                             MediaManager.saveChronology(oldPosition.mediaItem)
+                            promotePlayedTrack(oldPosition.mediaItem, "cross_track_seek_after_scrobble_threshold")
                         }
                     }
                 }
@@ -672,10 +715,16 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 Preferences.setShuffleModeEnabled(shuffleModeEnabled)
+                updateWidgetSecondaryControls(player)
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
                 Preferences.setRepeatMode(repeatMode)
+                updateWidgetSecondaryControls(player)
+            }
+
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                reportPlaybackState(player)
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -687,6 +736,66 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         if (player.isPlaying) {
             scheduleWidgetUpdates()
         }
+    }
+
+    private fun prewarmUpcomingArtwork(player: Player) {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return
+        val window = Timeline.Window()
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex == C.INDEX_UNSET) {
+            val end = PREWARM_WINDOW_SIZE.coerceAtMost(timeline.windowCount)
+            for (i in 0 until end) {
+                timeline.getWindow(i, window)
+                window.mediaItem.mediaMetadata.artworkUri?.let { bitmapLoader.prewarm(it) }
+            }
+        } else {
+            var idx: Int = currentIndex
+            var count = 0
+            while (idx != C.INDEX_UNSET && count < PREWARM_WINDOW_SIZE) {
+                timeline.getWindow(idx, window)
+                window.mediaItem.mediaMetadata.artworkUri?.let { bitmapLoader.prewarm(it) }
+                idx = timeline.getNextWindowIndex(idx, player.repeatMode, player.shuffleModeEnabled)
+                count++
+            }
+        }
+    }
+
+    // Buffering and idle are not reported, so a stall or a hand-off between players
+    // does not show as a pause; the next playing or paused change follows anyway.
+    private fun reportPlaybackState(player: Player) {
+        val item = player.currentMediaItem ?: return
+        if (player.playbackState == Player.STATE_IDLE) return
+        val rate = player.playbackParameters.speed
+        if (playbackSessionMediaId != item.mediaId) {
+            // Opened once the track is set to play, so one skipped past while paused is never reported.
+            if (!player.playWhenReady || player.playbackState == Player.STATE_ENDED) return
+            MediaManager.reportPlayback(item, NowPlayingEntry.STATE_STARTING, player.currentPosition, rate)
+            playbackSessionMediaId = item.mediaId
+        }
+        val state = when {
+            player.isPlaying -> NowPlayingEntry.STATE_PLAYING
+            player.playbackState == Player.STATE_ENDED -> NowPlayingEntry.STATE_STOPPED
+            !player.playWhenReady ||
+                player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE -> NowPlayingEntry.STATE_PAUSED
+            else -> return
+        }
+        MediaManager.reportPlayback(item, state, player.currentPosition, rate)
+        if (state == NowPlayingEntry.STATE_STOPPED) playbackSessionMediaId = null
+    }
+
+    // The server counts the play from this, so a track that never opened a session sends nothing.
+    private fun endPlaybackSession(item: MediaItem?, positionMs: Long, rate: Float) {
+        if (playbackSessionMediaId == null) return
+        playbackSessionMediaId = null
+        MediaManager.reportPlayback(item, NowPlayingEntry.STATE_STOPPED, positionMs, rate)
+    }
+
+    private fun promotePlayedTrack(item: MediaItem?, trigger: String) {
+        if (item == null) return
+        val child = MappingUtil.mapToChild(item)
+        val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
+        AutoDownloadPromoter.promoteIfEligible(this, child, uri, trigger)
     }
 
     // -------------------------------------------------------------------------
@@ -740,6 +849,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             val currentPosition = oldPlayer.currentPosition
             val isPlaying = oldPlayer.playWhenReady
             oldPlayer.stop()
+            val repeatFrom = if (oldPlayer.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE)) oldPlayer else exoplayer
+            if (oldPlayer is UpnpPlayer || newPlayer is UpnpPlayer) newPlayer.repeatMode = repeatFrom.repeatMode
             newPlayer.setMediaItems(currentQueue, currentIndex, currentPosition)
             newPlayer.playWhenReady = isPlaying
             newPlayer.prepare()
@@ -827,7 +938,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         if (!player.playWhenReady || player.mediaItemCount == 0) {
             // App swiped away while paused - write the final position so the resume
             // point (and server bookmark) reflect exactly where the user stopped.
-            if (player.currentMediaItem != null && player.currentPosition > 0) {
+            if (player.currentMediaItem != null && player.currentPosition > 0 &&
+                player.playbackState != Player.STATE_ENDED) {
                 MediaManager.setResumePoint(player.currentMediaItem, player.currentPosition)
             }
             stopSelf()
@@ -836,6 +948,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     override fun onCreate() {
         super.onCreate()
+        WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()
         initializeEqualizer()
@@ -849,7 +962,19 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         return mediaLibrarySession
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        when (WidgetPartialUpdater.refreshAfterConfigurationChange(this, newConfig)) {
+            WidgetRefresh.FULL -> updateWidget(mediaLibrarySession.player)
+            WidgetRefresh.SECONDARY_CONTROLS -> updateWidgetSecondaryControls(mediaLibrarySession.player)
+            WidgetRefresh.NONE -> Unit
+        }
+    }
+
     override fun onDestroy() {
+        // Before the players are released, while the current item and position are still readable.
+        val player = mediaLibrarySession.player
+        endPlaybackSession(player.currentMediaItem, player.currentPosition, player.playbackParameters.speed)
         QueuePreloader.cancel()
         serviceDestroyed = true
         // Process scoped, so it outlives the service unless it is cleared here.
@@ -979,7 +1104,20 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
     }
 
+    private fun tickWidget(player: Player, now: Long) {
+        if (!powerManager.isInteractive) return
+        val coverId = player.currentMediaItem?.mediaMetadata?.extras?.getString("coverArtId")
+        if (now - lastWidgetFullUpdateAt >= WIDGET_COVER_RETRY_MS &&
+            WidgetState.needsCover(coverId) && WidgetPartialUpdater.hasWidgets(this)
+        ) {
+            updateWidget(player)
+        } else {
+            updateWidgetTiming(player)
+        }
+    }
+
     private fun updateWidget(player: Player) {
+        lastWidgetFullUpdateAt = SystemClock.elapsedRealtime()
         val mi = player.currentMediaItem
         val title = mi?.mediaMetadata?.title?.toString()
             ?: mi?.mediaMetadata?.extras?.getString("title")
@@ -1010,8 +1148,22 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             duration,
             songLink,
             albumLink,
-            artistLink
+            artistLink,
+            WidgetState.version(),
+            WidgetState.version()
         )
+    }
+
+    private fun updateWidgetTiming(player: Player) {
+        val position = player.currentPosition.takeIf { it != C.TIME_UNSET } ?: 0L
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        WidgetState.setTiming(position, duration)
+        WidgetPartialUpdater.updateTiming(this, position, duration)
+    }
+
+    private fun updateWidgetSecondaryControls(player: Player) {
+        WidgetState.setSecondaryControls(player.shuffleModeEnabled, player.repeatMode)
+        WidgetPartialUpdater.updateSecondaryControls(this, player.shuffleModeEnabled, player.repeatMode)
     }
 
     private fun scheduleQueueSync() {
@@ -1317,6 +1469,7 @@ private const val QUEUE_SYNC_DEBOUNCE_MS = 2000L
 // Delay after the last skip/seek/play before saving; each new trigger restarts it,
 // so skipping several songs in quick succession causes only one save.
 private const val WIDGET_UPDATE_INTERVAL_MS = 1000L
+private const val WIDGET_COVER_RETRY_MS = 10_000L
 // How often to re-persist the resume point (and server bookmark) during playback, so a
 // force-close or stop mid-playback still lands within a few seconds of where you were.
 private const val RESUME_SAVE_INTERVAL_MS = 15000L

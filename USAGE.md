@@ -30,6 +30,7 @@
 - [Playlist Management](#playlist-management)
     - [Editing a playlist](#editing-a-playlist)
     - [Sorting playlists](#sorting-playlists)
+    - [App shortcuts](#app-shortcuts)
 - [Settings](#settings)
     - [Finding a setting](#finding-a-setting)
     - [Language](#language)
@@ -37,6 +38,7 @@
     - [Sound](#sound)
     - [Buffering and cache](#buffering-and-cache)
     - [Scrobbling](#scrobbling)
+    - [Backing up settings](#backing-up-settings)
 - [Android Auto](#android-auto)
     - [Enabling on your head unit](#enabling-on-your-head-unit)
     - [Tabs](#tabs)
@@ -106,7 +108,7 @@ The first screen lists your servers. Tap **Open server editor** to add one:
 
 To edit a server, open the editor, pick the server in the menu at the top, change what you need and tap **Update**. **Test** checks a saved server's connection. **Delete** removes the picked server at once, with no confirmation. A change to the server you are logged in to takes effect after you log out and tap the server again.
 
-Long press the Tempus icon and pick **Introduction** to open the welcome, permissions, themes and server pages on their own. The heart icon at the top of the server list opens the same pages.
+The heart icon at the top of the server list opens the welcome, permissions, themes and server pages on their own.
 
 To switch servers, go to **Settings → General → Log out**, which takes you back to this list.
 
@@ -135,8 +137,6 @@ Headers are sent only to that server's address and local address (same scheme, h
 The local address gets the headers too, like it already gets your Subsonic credentials. If your local address is plain `http`, any device answering on that IP on the network you are connected to would receive them, so use an `https` local address or leave it empty when the headers are sensitive.
 
 After editing the headers of the server you are signed in to, sign out and back in for them to take effect.
-
-**Test** in the server editor sends the headers only for the server you are signed in to. For a new server behind a proxy that requires them, Test fails; sign in to the server instead.
 
 Devices that fetch the music themselves cannot send them:
 
@@ -170,6 +170,16 @@ Tap the app name in the toolbar on the Music tab of Home, or on Library. A secon
 </p>
 
 The setting is hidden when there is only one library to choose from.
+
+**All songs**
+
+Library has an **All songs** entry, and the same screen is available from the navigation drawer under "Filter all". It lists every song the server returns for an empty search request, in pages loaded as you scroll, and follows the active music-library filter. Some servers reject empty searches; in that case the screen shows an empty-state message rather than retrying indefinitely. You can still browse by album, artist, genre or playlist there.
+
+**Song list sorting**
+
+Song lists with a sort button (starred tracks, top songs, multi-genre lists and All songs) can be ordered by name, artist, album or how recently a track was starred. Sorting happens locally in the app, not on the server. On lists that load more songs as you scroll, the order is applied to the songs loaded so far, so newly loaded pages are inserted into the current order. The chosen sort survives a refresh and screen rotation, and it also applies to search filtering and to the queue built from the displayed list.
+
+The queue button on a song list appends the songs **currently displayed**, in the visible order — including any search filter and sort. It does not fetch more songs from the server and does not start playback; the current track keeps playing. On very large libraries the mapping work is done off the main thread, but a queue with tens of thousands of entries may still take a moment to appear. Shuffle starts playback from a shuffled copy of the loaded songs instead; it never reorders the list on screen.
 
 ### Folder or index playback
 
@@ -265,6 +275,10 @@ The Track and Album lists are sorted by album artist, then album, then disc and 
 **Keeping a playlist downloaded**
 
 In a playlist's ⋮ menu, turn on **Keep synced**. Tempus downloads every track of the playlist that is not on the phone yet, then checks again each time you open the playlist and once each time the app starts, and downloads any track added since. Tracks removed from the playlist stay downloaded. There is no check while Tempus is closed.
+
+**Auto-download played tracks**
+
+Turn on **Auto-download played tracks** under **Settings → Data** to save eligible music for offline playback (off by default). Tempus saves a track when it finishes or when you move on after it has played long enough to count as played. It copies the complete track from the streaming cache, so it does not request another copy from your server. The saved file uses the streaming format and bitrate, not the separate download-quality settings, and goes to your configured download storage. If the full track is not in the streaming cache, Tempus skips it rather than downloading the missing data. Radio and podcasts are not included, and tracks already downloaded or queued for download are left alone.
 
 **Download only on Wi-Fi**, under Settings → Data, pauses downloads on mobile data and resumes them on Wi-Fi. It does not apply when downloads are saved to a folder you picked.
 
@@ -389,6 +403,19 @@ Open the full playlist list with **See all** next to Playlists on Home or Librar
 
 To make a playlist a fave, tap **Add to faves** in its ⋮ menu, or long press it in the playlist list. Tap **Remove from faves** to undo it. Faves are kept on the phone, not on your server, and a playlist deleted from the server stops being a fave.
 
+### App shortcuts
+
+Long press the Tempus icon to get to your music without opening the app first. It offers up to four playlists or albums:
+
+- The ones you pinned come first. Tap **Pin to app shortcuts** in a playlist's or album's ⋮ menu. When all four places are pinned, Tempus asks which one the new pin replaces. A small pin on the cover marks them.
+- The rest are filled with the playlists you played last. Only playing counts, opening a playlist does not. Turn this off with **Settings → Playlist → Recently played playlists as app shortcuts**.
+
+**Settings → Playlist → Pinned app shortcuts** lists your pins. Drag one by its handle to change the order, tap the bin to unpin it, and tap **Save**.
+
+**Settings → Playlist → When an app shortcut is used** sets what a tap on a shortcut does: only open the playlist or album (the default), play it from the start, play it shuffled, or ask every time. **Ask every time** shows Open, Play and Shuffle right over the home screen.
+
+Most launchers let you drag a shortcut onto the home screen, or offer a **+** next to it. Such an icon keeps working even after the playlist has left the long press list.
+
 [Back to top](#table-of-contents)
 
 ## Settings
@@ -442,6 +469,8 @@ These are under **Settings → Data**.
 
 **Song preload buffer** sets how much music ahead of where you are Tempus downloads while streaming, 1 minute by default. Restart Tempus after changing it.
 
+If a song you are streaming gets stuck downloading more slowly than it plays, for example on mobile data, Tempus opens a new connection after about 8 seconds and carries on from where it was. If the new connection is just as slow, the network itself is too slow, and Tempus waits until it speeds up. This does not cover radio, the transcoded streams Tempus asks for, or a song the server is transcoding for the first time.
+
 **Size of streaming cache** keeps the music you stream on the phone, so playing it again does not download it again. It is 256 MiB by default, and when it is full the music you played longest ago is removed first. The setting shows how much of it is in use. A new size takes effect after Tempus restarts, and **Disabled** turns the cache off.
 
 **Pre-cache upcoming tracks** downloads the next 1, 2, 3 or 5 tracks of the queue into the streaming cache, so skipping to them starts at once and short signal drops do not stop playback. It follows shuffle and repeat, leaves out radio and downloaded tracks, and does nothing while the streaming cache is **Disabled**. **Pre-cache on Wi-Fi only**, on by default, pauses it on mobile data.
@@ -451,6 +480,12 @@ These are under **Settings → Data**.
 **Enable music scrobbling**, under **Settings → Miscellaneous**, is on by default. It tells your server what you are playing and which tracks you played. Tempus sends this only to your server, which may pass it on to a service such as Last.fm if it is set up to.
 
 A track counts as played when it plays to the end. When you skip to another track in the queue, the one you left counts if it played past its halfway point or 4 minutes, whichever comes first, unless it is 30 seconds or shorter. Only music counts, not podcasts or radio. A play that does not reach the server is not sent again later.
+
+If your server supports the OpenSubsonic `playbackReport` extension, Tempus instead tells it when a song or podcast starts, plays, pauses and stops, along with its position and playback speed, and the server decides which plays count; the rules above then do not apply. A track is reported stopped when playback moves off it, the queue is cleared, or Tempus closes. A track you skip past while paused is not reported at all. With scrobbling turned off, these reports are still sent so the server can show what you are playing, but they do not count any plays.
+
+### Backing up settings
+
+**Export settings**, under **Settings → General**, saves the options on the Settings screen, plus the theme, true black, dynamic color and accent color, to a JSON file you choose. **Import settings** restores them from that file and reloads the app. Values the app does not offer, for example from an edited file, are skipped. Server logins, the music library choice and storage locations are not included, so after a reinstall you sign in again first and then import.
 
 [Back to top](#table-of-contents)
 

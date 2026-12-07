@@ -23,6 +23,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:largeHeap="true"
         android:theme="@style/AppTheme.SplashScreen"
         android:usesCleartextTraffic="true">
 
@@ -38,6 +39,14 @@
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
             android:resource="@drawable/ic_graphic_eq" />
+
+        <activity
+            android:name=".ui.activity.ShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/AppTheme.Translucent" />
 
         <activity android:name=".lan.LanPlaybackActivity" android:exported="false"
             android:theme="@style/AppTheme" />
@@ -68,7 +77,7 @@
         <activity
             android:name=".ui.login.LoginActivity"
             android:theme="@style/AppTheme"
-            android:exported="true"/>
+            android:exported="false"/>
 
         <activity
             android:name=".ui.crash.CrashActivity"
@@ -88,13 +97,18 @@
 
         <service
             android:name=".service.DownloaderService"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="dataSync">
             <intent-filter>
                 <action android:name="androidx.media3.exoplayer.downloadService.action.RESTART" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <service
+            android:name="androidx.media3.exoplayer.scheduler.PlatformScheduler$PlatformSchedulerService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

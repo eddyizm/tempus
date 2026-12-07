@@ -27,6 +27,10 @@ public interface DownloadDao {
     @Query("SELECT COUNT(*) FROM download WHERE download_state = 1")
     int countDownloaded();
 
+    /** Rows in any state. Keep the list within SQLite's bound-argument limit. */
+    @Query("SELECT * FROM download WHERE id IN (:ids)")
+    List<Download> getByIds(List<String> ids);
+
     @Query("SELECT DISTINCT album_id FROM download WHERE NULLIF(album_artist, '') IS NULL AND NULLIF(album_id, '') IS NOT NULL AND download_state = 1")
     List<String> getAlbumIdsWithoutAlbumArtist();
 
@@ -47,8 +51,8 @@ public interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     void insertAllKeepingExisting(List<Download> downloads);
 
-    @Query("UPDATE download SET download_state = 1 WHERE id = :id")
-    void update(String id);
+    @Query("UPDATE download SET download_state = 1, size = CASE WHEN :downloadedSize > 0 THEN :downloadedSize ELSE size END WHERE id = :id")
+    void updateCompleted(String id, long downloadedSize);
 
     @Query("DELETE FROM download WHERE id = :id")
     void delete(String id);
