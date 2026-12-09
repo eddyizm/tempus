@@ -406,6 +406,24 @@ class CoverArtCacheManagerTest {
         assertFalse(dao.blobs.getValue(original.name).isPinned)
     }
 
+    @Test
+    fun putFromBytes_doesNotScanForOrphans_untilReconcileOrphanedFilesCalled() {
+        val manager = createManager()
+        val orphan = File(coverDir, "a".repeat(64)).apply { writeBytes("orphan".toByteArray()) }
+
+        manager.putFromBytes(
+            serverId = "s1",
+            bytes = "cover-art".toByteArray(),
+            source = CoverArtMapping.SOURCE_NETWORK,
+            coverArtId = "c1",
+            pinned = false,
+        )
+        assertTrue("Unpinned save should not sweep orphan files", orphan.exists())
+
+        manager.reconcileOrphanedFiles()
+        assertFalse("Explicit startup reconcile should remove orphan files", orphan.exists())
+    }
+
     private class FakeCoverArtDao : CoverArtDao {
         val blobs = linkedMapOf<String, CoverArtBlob>()
         val mappings = linkedMapOf<Triple<String, String, String>, CoverArtMapping>()
@@ -531,6 +549,10 @@ class CoverArtCacheManagerTest {
 
         override fun getAllPinnedHashes(): List<String> {
             return blobs.values.filter { it.isPinned }.map { it.hash }
+        }
+
+        override fun getAllBlobHashes(): List<String> {
+            return blobs.keys.toList()
         }
 
         override fun deleteMappingsByHash(hash: String) {

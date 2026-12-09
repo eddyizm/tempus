@@ -52,6 +52,7 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
         private final String model;
         private Call call;
         private Response response;
+        private volatile DataSource dataSource = DataSource.REMOTE;
 
         IPv6StreamFetcher(OkHttpClient client, String model) {
             this.client = client;
@@ -72,6 +73,9 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
                 if (body == null) {
                     callback.onLoadFailed(new IOException("Image response has no body"));
                     return;
+                }
+                if (!shouldStoreResponse(response)) {
+                    dataSource = DataSource.MEMORY_CACHE;
                 }
                 callback.onDataReady(body.byteStream());
             } catch (IOException | IllegalArgumentException e) {
@@ -102,8 +106,13 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
         @NonNull
         @Override
         public DataSource getDataSource() {
-            return DataSource.REMOTE;
+            return dataSource;
         }
+    }
+
+    /** Returns false when the server marks a response not to be stored (e.g., Navidrome placeholder). */
+    public static boolean shouldStoreResponse(@NonNull Response response) {
+        return !response.cacheControl().noStore();
     }
 
     public static OkHttpClient buildClient() {

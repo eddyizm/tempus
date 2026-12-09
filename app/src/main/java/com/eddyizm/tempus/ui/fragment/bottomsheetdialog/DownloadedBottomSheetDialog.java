@@ -131,7 +131,7 @@ public class DownloadedBottomSheetDialog extends BottomSheetDialogFragment imple
                 List<Download> downloads = songs.stream().map(Download::new).collect(Collectors.toList());
                 DownloadUtil.getDownloadTracker(requireContext()).remove(mediaItems, downloads);
             } else {
-                songs.forEach(ExternalAudioReader::delete);
+                ExternalAudioReader.deleteAll(songs);
             }
 
             dismissBottomSheet();

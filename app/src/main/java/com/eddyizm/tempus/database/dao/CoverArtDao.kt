@@ -132,6 +132,9 @@ interface CoverArtDao {
     @Query("SELECT hash FROM cover_art_blob WHERE is_pinned = 1")
     fun getAllPinnedHashes(): List<String>
 
+    @Query("SELECT hash FROM cover_art_blob")
+    fun getAllBlobHashes(): List<String>
+
     @Query("DELETE FROM cover_art_mapping WHERE art_hash = :hash")
     fun deleteMappingsByHash(hash: String)
 }

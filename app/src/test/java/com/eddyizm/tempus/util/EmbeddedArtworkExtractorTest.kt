@@ -207,6 +207,9 @@ class EmbeddedArtworkExtractorTest {
         override fun getAllPinnedHashes(): List<String> =
             blobs.values.filter { it.isPinned }.map { it.hash }
 
+        override fun getAllBlobHashes(): List<String> =
+            blobs.keys.toList()
+
         override fun deleteMappingsByHash(hash: String) {
             mappings.entries.removeIf { it.value.artHash == hash }
         }

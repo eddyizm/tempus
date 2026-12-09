@@ -401,18 +401,18 @@ class CoverArtCacheManager(
 
     private fun reconcileOrphanedFilesLocked() {
         val files = coverDir.listFiles() ?: return
+        val knownHashes = dao.getAllBlobHashes().toHashSet()
         for (file in files) {
             if (!file.isFile) continue
             val name = file.name
             if (!HASH_REGEX.matches(name)) continue
-            if (dao.getBlob(name) == null) {
+            if (name !in knownHashes) {
                 file.delete()
             }
         }
     }
 
     private fun pruneUnpinnedToMaxBytesLocked() {
-        reconcileOrphanedFilesLocked()
         var total = dao.unpinnedTotalBytes() ?: 0L
         if (total <= maxUnpinnedBytes) return
         for (hash in dao.getUnpinnedHashesByLru()) {
