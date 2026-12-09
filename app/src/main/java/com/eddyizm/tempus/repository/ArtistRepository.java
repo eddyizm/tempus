@@ -81,12 +81,14 @@ public class ArtistRepository {
             return;
         }
 
-        List<Child> allSongs = new ArrayList<>();
+        List<List<Child>> songsPerAlbum = new ArrayList<>(Collections.nCopies(albums.size(), Collections.<Child>emptyList()));
         AtomicInteger remainingAlbums = new AtomicInteger(albums.size());
         AtomicBoolean anyFailed = new AtomicBoolean(false);
         Log.d("ArtistSync", "Processing " + albums.size() + " albums");
-        
-        for (AlbumID3 album : albums) {
+
+        for (int i = 0; i < albums.size(); i++) {
+            final int albumIndex = i;
+            AlbumID3 album = albums.get(i);
             Log.d("ArtistSync", "Getting tracks for album: " + album.getName());
             Consumer<List<Child>> onAlbumTracks = songs -> {
                 Log.d("ArtistSync", "Got " + (songs != null ? songs.size() : 0) + " songs from album");
@@ -102,13 +104,15 @@ public class ArtistRepository {
                         }
                         if (keep) filtered.add(song);
                     }
-                    allSongs.addAll(filtered);
+                    songsPerAlbum.set(albumIndex, filtered);
                 }
                 
                 int remaining = remainingAlbums.decrementAndGet();
                 Log.d("ArtistSync", "Remaining albums: " + remaining);
                 
                 if (remaining == 0) {
+                    List<Child> allSongs = new ArrayList<>();
+                    for (List<Child> albumSongs : songsPerAlbum) allSongs.addAll(albumSongs);
                     Log.d("ArtistSync", "All albums processed. Total songs: " + allSongs.size());
                     if (anyFailed.get()) callback.onFailed(allSongs);
                     else callback.onSongsCollected(allSongs);
