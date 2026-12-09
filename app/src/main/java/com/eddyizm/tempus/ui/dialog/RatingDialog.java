@@ -69,7 +69,7 @@ public class RatingDialog extends DialogFragment {
                 }
             });
         } else if (ratingViewModel.getArtist() != null) {
-            ratingViewModel.getLiveArtist().observe(this, artist -> bind.ratingBar.setRating(/*artist.getRating()*/ 0));
+            ratingViewModel.getLiveArtist().observe(this, artist -> bind.ratingBar.setRating(artist.getUserRating() != null ? artist.getUserRating() : 0));
         }
     }
 }
