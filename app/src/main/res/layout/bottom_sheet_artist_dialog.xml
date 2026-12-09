@@ -90,7 +90,7 @@
             android:paddingTop="12dp"
             android:paddingEnd="20dp"
             android:paddingBottom="12dp"
-            android:text="@string/menu_go_to_playlist_button" />
+            android:text="@string/album_page_play_button" />
 
         <TextView
             android:id="@+id/play_random_text_view"
