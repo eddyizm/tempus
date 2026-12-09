@@ -27,6 +27,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     private boolean isOffline;
     private String writingPlaylistId;
     private String reportedGonePlaylistId;
+    private String deletedPlaylistId;
     private int fetchSequence;
     private int publishedSequence;
 
@@ -38,7 +39,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
 
         playlistRepository = new PlaylistRepository();
         playlistUpdateObserver = needsRefresh -> {
-            if (needsRefresh != null && needsRefresh && playlist != null) {
+            if (needsRefresh != null && needsRefresh && playlist != null && !playlist.getId().equals(deletedPlaylistId)) {
                 refreshSongs();
             }
         };
@@ -53,6 +54,14 @@ public class PlaylistPageViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getPlaylistMissingEvent() {
         return playlistMissingEvent;
+    }
+
+    /**
+     * The user deleted the open playlist from this page, which is closing. The refresh the delete
+     * triggers, and any fetch still out, would find it gone and report it as not found.
+     */
+    public void deletedFromThisPage() {
+        if (playlist != null) deletedPlaylistId = playlist.getId();
     }
 
     public void clearPlaylistMissingEvent() {
@@ -268,6 +277,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      * after the dialog's OK has cleared the event.
      */
     private void playlistMissing(String playlistId) {
+        if (playlistId.equals(deletedPlaylistId)) return;
         if (playlist != null && playlist.getId().equals(playlistId) && !playlistId.equals(reportedGonePlaylistId)) {
             reportedGonePlaylistId = playlistId;
             playlistMissingEvent.setValue(true);
@@ -283,6 +293,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
 
         this.playlist = playlist;
         reportedGonePlaylistId = null;
+        deletedPlaylistId = null;
 
         if (isDifferentPlaylist) {
             this.songLiveList.setValue(null); // Clear old data immediately

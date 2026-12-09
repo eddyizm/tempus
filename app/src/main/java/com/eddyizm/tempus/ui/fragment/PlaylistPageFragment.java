@@ -263,6 +263,16 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
                         bind.playlistNameLabel.setText(name);
                     }
                 }
+
+                @Override
+                public void onDeleted() {
+                    playlistPageViewModel.deletedFromThisPage();
+                    if (activity != null && activity.navController != null
+                            && activity.navController.getCurrentDestination() != null
+                            && activity.navController.getCurrentDestination().getId() == R.id.playlistPageFragment) {
+                        activity.navController.navigateUp();
+                    }
+                }
             });
             dialog.setArguments(bundle);
             dialog.show(activity.getSupportFragmentManager(), null);

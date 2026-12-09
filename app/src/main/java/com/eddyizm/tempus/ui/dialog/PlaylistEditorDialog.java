@@ -165,6 +165,7 @@ public class PlaylistEditorDialog extends DialogFragment {
                             requireActivity().runOnUiThread(() -> {
                                 sendDeletedResult(getParentFragmentManager(), toDelete.getId());
                                 Toast.makeText(getContext(), R.string.playlist_editor_dialog_action_delete_success, Toast.LENGTH_SHORT).show();
+                                if (playlistCallback != null) playlistCallback.onDeleted();
                                 dialogDismiss();
                             });
                         }
