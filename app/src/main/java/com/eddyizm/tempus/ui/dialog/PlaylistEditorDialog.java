@@ -11,6 +11,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.eddyizm.tempus.R;
@@ -29,6 +30,8 @@ public class PlaylistEditorDialog extends DialogFragment {
     public static final String REQUEST_KEY = "PlaylistEditorDialog";
     public static final String KEY_PLAYLIST_ID = "playlist_id";
     public static final String KEY_PLAYLIST_NAME = "playlist_name";
+    public static final String DELETED_REQUEST_KEY = "PlaylistEditorDialogDeleted";
+    public static final String KEY_DELETED_PLAYLIST_ID = "deleted_playlist_id";
 
     private DialogPlaylistEditorBinding bind;
     private PlaylistEditorViewModel playlistEditorViewModel;
@@ -48,6 +51,12 @@ public class PlaylistEditorDialog extends DialogFragment {
 
     public void setPlaylistCallback(PlaylistCallback playlistCallback) {
         this.playlistCallback = playlistCallback;
+    }
+
+    public static void sendDeletedResult(FragmentManager fragmentManager, String playlistId) {
+        Bundle result = new Bundle();
+        result.putString(KEY_DELETED_PLAYLIST_ID, playlistId);
+        fragmentManager.setFragmentResult(DELETED_REQUEST_KEY, result);
     }
 
     @NonNull
@@ -148,11 +157,13 @@ public class PlaylistEditorDialog extends DialogFragment {
         } else {
             neutralButton.setVisibility(View.VISIBLE);
             neutralButton.setOnClickListener(v -> {
+                Playlist toDelete = playlistEditorViewModel.getPlaylistToEdit();
                 playlistEditorViewModel.deletePlaylist(new PlaylistRepository.PlaylistActionCallback() {
                     @Override
                     public void onSuccess() {
                         if (isAdded() && getContext() != null) {
                             requireActivity().runOnUiThread(() -> {
+                                sendDeletedResult(getParentFragmentManager(), toDelete.getId());
                                 Toast.makeText(getContext(), R.string.playlist_editor_dialog_action_delete_success, Toast.LENGTH_SHORT).show();
                                 dialogDismiss();
                             });
