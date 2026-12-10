@@ -271,7 +271,7 @@
     <string name="settings_number_tracks_keep_in_queue_summary">Stel in hoeveel nummers in de wachtrij blijven voordat doorlopend afspelen nieuwe nummers toevoegt.</string>
     <string name="settings_fallback_to_random_tracks_summary">Speel willekeurige nummers af als er geen vergelijkbare nummers beschikbaar zijn.</string>
     <string name="settings_fallback_to_random_tracks_title">Terugvallen op willekeurige nummers</string>
-    <string name="settings_covers_cache">Grootte van de albumhoescache</string>
+    <string name="settings_covers_cache">Cachegrootte voor albumhoezen</string>
     <string name="settings_data_saving_mode_summary">Download geen albumhoezen om het dataverbruik te beperken.</string>
     <string name="settings_data_saving_mode_title">Mobiel dataverbruik beperken</string>
     <string name="settings_delete_download_storage_summary">Als je doorgaat, worden alle opgeslagen items definitief verwijderd.</string>
@@ -336,8 +336,8 @@
     <string name="settings_item_rating_summary">Toon de beoordeling van het item en of het als favoriet is gemarkeerd.</string>
     <string name="settings_queue_syncing_summary">Sla je wachtrij op en herstel de afspeelstatus bij het openen van de app.</string>
     <string name="settings_queue_syncing_title">Wachtrij synchroniseren voor deze gebruiker</string>
-    <string name="settings_show_mini_shuffle_button">Shuffleknop weergeven</string>
-    <string name="settings_show_mini_shuffle_button_summary">Toon de shuffleknop in plaats van het hartje in de minispeler.</string>
+    <string name="settings_show_mini_shuffle_button">Knop voor willekeurig afspelen tonen</string>
+    <string name="settings_show_mini_shuffle_button_summary">Toon de knop voor willekeurig afspelen in plaats van het hartje in de minispeler.</string>
     <string name="settings_custom_command_first_button">Eerste aangepaste opdracht</string>
     <string name="settings_custom_command_second_button">Tweede aangepaste opdracht</string>
     <string name="settings_radio">Radio weergeven</string>
@@ -461,8 +461,8 @@
     <string name="menu_sort_album_count">Aantal albums</string>
     <string name="menu_sort_song_count">Aantal nummers</string>
     <string name="menu_sort_date_created">Aanmaakdatum</string>
-    <string name="menu_sort_most_recently_starred">Meest recent favoriet gemaakt</string>
-    <string name="menu_sort_least_recently_starred">Langst geleden favoriet gemaakt</string>
+    <string name="menu_sort_most_recently_starred">Recentst toegevoegd aan favorieten</string>
+    <string name="menu_sort_least_recently_starred">Langst geleden toegevoegd aan favorieten</string>
     <string name="menu_pin_button">Toevoegen aan favorieten</string>
     <string name="menu_unpin_button">Verwijderen uit favorieten</string>
     <string name="menu_keep_synced_button">Gesynchroniseerd houden</string>
@@ -907,4 +907,7 @@
         <item quantity="one">%d nummer in de downloadwachtrij. Het wordt gedownload zodra je weer online bent.</item>
         <item quantity="other">%d nummers in de downloadwachtrij. Ze worden gedownload zodra je weer online bent.</item>
     </plurals>
+    <string name="download_item_single_subtitle_formatter">%1$s items</string>
+    <string name="ca_logs_label">Logboeken</string>
+    <string name="ca_logs_title">Java-stacktrace</string>
 </resources>
