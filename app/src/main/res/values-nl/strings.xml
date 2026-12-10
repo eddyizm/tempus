@@ -748,4 +748,163 @@
     <string name="sleep_timer_end_of_track_label">Einde van nummer</string>
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus is gecrasht.</string>
     <string name="ca_info_title">Tempus is gecrasht</string>
+
+    <string name="settings_backups">Back-ups</string>
+    <string name="ca_info_description">Open een issue op GitHub en voeg een kopie van het crashrapport toe om het probleem te helpen oplossen.</string>
+    <string name="ca_info_button_close">App sluiten</string>
+    <string name="ca_info_button_restart">App opnieuw starten</string>
+    <string name="ca_logs_description">Dit is wat er misging.</string>
+    <string name="ca_export_button_copy">Logboek kopiëren</string>
+    <string name="ca_export_button_share">Logboek delen</string>
+    <string name="ca_export_toast_log_copied_to_clipboard">Rapport gekopieerd naar klembord</string>
+    <string name="ca_export_label">Exporteren</string>
+    <string name="ca_export_title">Rapport ophalen</string>
+    <string name="ca_export_description">Apparaatinformatie wordt bovenaan het geëxporteerde rapport toegevoegd.\n\nDe gegevens worden nergens naartoe gestuurd zonder je toestemming.</string>
+    <string name="la_tab_greeter">Welkom</string>
+    <string name="la_tab_permission">Machtigingen</string>
+    <string name="la_tab_backup">Back-ups</string>
+    <string name="la_tab_themes">Thema’s</string>
+    <string name="la_appbar_permission_title">Machtigingen beheren</string>
+    <string name="la_appbar_backup_title">Back-ups beheren</string>
+    <string name="la_appbar_themes_title">Thema aanpassen</string>
+    <string name="la_appbar_server_title">Server bewerken</string>
+    <string name="la_greeting_description">Welkom bij Tempus, een opensource-muziekclient voor Subsonic, speciaal ontwikkeld voor Android.</string>
+    <string name="la_server_title">Server instellen</string>
+    <string name="la_server_field_server_empty_error">Verplicht veld</string>
+    <string name="la_server_field_server_url_error">Ongeldige URL</string>
+    <string name="la_server_field_server_name">Servernaam</string>
+    <string name="la_server_field_server_user">Gebruikersnaam</string>
+    <string name="la_server_field_server_public_url">Openbare URL</string>
+    <string name="la_server_field_server_local_url">Lokale URL</string>
+    <string name="la_server_field_server_cert">Clientcertificaat (optioneel)</string>
+    <string name="la_server_field_plaintext_password_checkbox">Wachtwoord in platte tekst</string>
+    <string name="la_server_button_create">Aanmaken</string>
+    <string name="la_server_button_update">Bijwerken</string>
+    <string name="la_server_button_login">Naar inlogscherm</string>
+    <string name="la_server_dropdown_add_new">Nieuwe server toevoegen</string>
+    <string name="la_server_toast_created">Server aangemaakt</string>
+    <string name="la_server_toast_updated">Server bijgewerkt</string>
+    <string name="la_server_toast_deleted">Server verwijderd</string>
+    <string name="la_server_toast_connection_testing">Verbinding testen</string>
+    <string name="la_server_toast_connection_success">Verbinding geslaagd!</string>
+    <string name="la_server_toast_connection_failure">Mislukt: ongeldige server, URL of inloggegevens</string>
+    <string name="la_server_toast_connection_error">Netwerkfout:</string>
+    <string name="la_server_switch_plaintext_password">Wachtwoord in platte tekst (oudere servers)</string>
+    <string name="la_server_switch_local_url">Lokale URL instellen</string>
+    <string name="la_server_switch_cert">Clientcertificaat (mTLS)</string>
+    <string name="la_server_switch_headers">Aangepaste HTTP-headers</string>
+    <string name="la_server_field_server_headers">Eén per regel, bijv. CF-Access-Client-Id: waarde</string>
+    <string name="error_custom_headers_invalid">Ongeldige header op regel %1$s. Gebruik Naam: Waarde</string>
+    <string name="la_theme_title">Accentkleur kiezen</string>
+    <string name="la_theme_description">Stijl voor het dynamische kleurenpalet van je app.</string>
+    <string name="la_theme_button_return">Naar startscherm</string>
+    <string name="la_theme_switch_true_black">Zuiver zwarte achtergrond in donkere modus</string>
+    <string name="la_theme_switch_default_dynamic">Dynamische accentkleur van achtergrond</string>
+    <string name="la_theme_card_flirt_red_description">Flirtrode accentkleur</string>
+    <string name="la_theme_card_coral_red_description">Koraalrode accentkleur</string>
+    <string name="la_theme_card_emerald_green_description">Smaragdgroene accentkleur</string>
+    <string name="la_theme_card_royal_blue_description">Koningsblauwe accentkleur</string>
+    <string name="la_theme_card_purple_violet_description">Paarse accentkleur</string>
+    <string name="la_theme_card_sunset_amber_description">Amberkleurig accent</string>
+    <string name="la_theme_card_teal_description">Blauwgroene accentkleur</string>
+    <string name="la_theme_card_slate_gray_description">Leigrijze accentkleur</string>
+    <string name="la_theme_dialog_color_picker_title">Kies een accentkleur</string>
+    <string name="la_perms_title">Machtigingen aanvragen</string>
+    <string name="la_perms_description">Hieronder staan de benodigde machtigingen en waarvoor ze worden gebruikt.</string>
+    <string name="la_perms_status_provided">Toegestaan</string>
+    <string name="la_perms_status_not_provided">Aanvragen</string>
+    <string name="la_perms_internet_description">Nodig voor toegang tot je muziekserver via internet.</string>
+    <string name="la_perms_notifications_description">Nodig om de downloadstatus en afspeelbediening te tonen.</string>
+    <string name="la_perms_access_local_network_title">Toegang tot lokaal netwerk</string>
+    <string name="la_perms_access_local_network_description">Nodig voor toegang tot andere apparaten op hetzelfde lokale netwerk.</string>
+    <string name="la_perms_nearby_devices_title">Apparaten in de buurt</string>
+    <string name="la_perms_nearby_devices_description">Nodig om andere apparaten te vinden via UPnP en Chromecast.</string>
+    <string name="shortcut_replace_title">Alle appsnelkoppelingen zijn vastgezet. Vervang:</string>
+    <string name="shortcut_move">Verplaatsen</string>
+    <string name="shortcut_ask_open">Openen</string>
+    <string name="la_backups_section_manual_title">Handmatige back-up</string>
+    <string name="la_backups_section_manual_description">Exporteer je app-instellingen naar een bestand of importeer een eerdere back-up. Inloggegevens worden niet meegenomen.</string>
+    <string name="la_backups_section_manual_button_export">Exporteren</string>
+    <string name="la_backups_section_manual_button_import">Importeren</string>
+    <string name="la_backups_section_storage_title">Opslagmap</string>
+    <string name="la_backups_section_storage_description">Lokale map waarin je back-upbestanden worden opgeslagen.</string>
+    <string name="la_backups_section_automatic_title">Automatische back-ups</string>
+    <string name="la_backups_section_automatic_description">Maak automatisch op de achtergrond een back-up van je instellingen.</string>
+    <string name="la_backups_section_automatic_switch">Geplande back-ups inschakelen</string>
+    <string name="la_backups_section_automatic_dropdown_title">Frequentie</string>
+    <string name="la_backups_section_automatic_dropdown_item_hourly">Elk uur</string>
+    <string name="la_backups_section_automatic_dropdown_item_daily">Dagelijks</string>
+    <string name="la_backups_section_automatic_dropdown_item_weekly">Wekelijks</string>
+    <string name="la_button_advanced_editor">Servereditor openen</string>
+    <string name="hello_blank_fragment">Hallo leeg fragment</string>
+
+    <plurals name="download_refresh_removed">
+        <item quantity="one">%d ontbrekende download verwijderd.</item>
+        <item quantity="other">%d ontbrekende downloads verwijderd.</item>
+    </plurals>
+
+    <plurals name="notification_tracks_downloaded">
+        <item quantity="one">1 nummer gedownload</item>
+        <item quantity="other">%d nummers gedownload</item>
+    </plurals>
+
+    <plurals name="notification_tracks_failed">
+        <item quantity="one">1 nummer mislukt</item>
+        <item quantity="other">%d nummers mislukt</item>
+    </plurals>
+
+    <plurals name="notification_tracks_saved">
+        <item quantity="one">1 nummer opgeslagen</item>
+        <item quantity="other">%d nummers opgeslagen</item>
+    </plurals>
+
+    <plurals name="home_sync_starred_songs_count">
+        <item quantity="one">%d nummer te synchroniseren</item>
+        <item quantity="other">%d nummers te synchroniseren</item>
+    </plurals>
+
+    <plurals name="playlist_sync_downloading">
+        <item quantity="one">%d nummer downloaden</item>
+        <item quantity="other">%d nummers downloaden</item>
+    </plurals>
+
+    <plurals name="player_queue_song_count">
+        <item quantity="one">%d nummer</item>
+        <item quantity="other">%d nummers</item>
+    </plurals>
+
+    <plurals name="player_queue_duration_seconds">
+        <item quantity="one">%d seconde</item>
+        <item quantity="other">%d seconden</item>
+    </plurals>
+
+    <plurals name="player_queue_duration_minutes">
+        <item quantity="one">%d minuut</item>
+        <item quantity="other">%d minuten</item>
+    </plurals>
+
+    <plurals name="player_queue_duration_hours">
+        <item quantity="one">%d uur</item>
+        <item quantity="other">%d uur</item>
+    </plurals>
+
+    <plurals name="home_sync_starred_albums_count">
+        <item quantity="one">%d album te synchroniseren</item>
+        <item quantity="other">%d albums te synchroniseren</item>
+    </plurals>
+
+    <plurals name="home_sync_starred_artists_count">
+        <item quantity="one">%d artiest te synchroniseren</item>
+        <item quantity="other">%d artiesten te synchroniseren</item>
+    </plurals>
+
+    <plurals name="songs_download_started">
+        <item quantity="one">%d nummer downloaden</item>
+        <item quantity="other">%d nummers downloaden</item>
+    </plurals>
+
+    <plurals name="artist_download_waiting_for_network">
+        <item quantity="one">%d nummer in de downloadwachtrij. Het wordt gedownload zodra je weer online bent.</item>
+        <item quantity="other">%d nummers in de downloadwachtrij. Ze worden gedownload zodra je weer online bent.</item>
+    </plurals>
 </resources>
