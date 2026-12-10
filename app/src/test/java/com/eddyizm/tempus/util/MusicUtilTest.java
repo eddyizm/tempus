@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
 
+import com.eddyizm.tempus.subsonic.models.Child;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -139,5 +141,134 @@ public class MusicUtilTest {
     public void sourceSuffix_isNullWhenNothingIsKnown() {
         assertNull(MusicUtil.sourceSuffix(null));
         assertNull(MusicUtil.sourceSuffix(extrasWith(null, null)));
+    }
+
+    // Transcode formats keep the types downloads already store; container suffixes are added.
+    @Test
+    public void audioMimeTypeForFormat_mapsFormatsAndContainers() {
+        assertEquals("audio/opus", MusicUtil.audioMimeTypeForFormat("opus"));
+        assertEquals("audio/aac", MusicUtil.audioMimeTypeForFormat("aac"));
+        assertEquals("audio/mpeg", MusicUtil.audioMimeTypeForFormat("mp3"));
+        assertEquals("audio/flac", MusicUtil.audioMimeTypeForFormat("flac"));
+        assertEquals("audio/mp4", MusicUtil.audioMimeTypeForFormat("m4a"));
+        assertEquals("audio/ogg", MusicUtil.audioMimeTypeForFormat("ogg"));
+        assertEquals("audio/wav", MusicUtil.audioMimeTypeForFormat("wav"));
+        assertEquals("audio/webm", MusicUtil.audioMimeTypeForFormat("webm"));
+        assertNull(MusicUtil.audioMimeTypeForFormat("raw"));
+        assertNull(MusicUtil.audioMimeTypeForFormat(null));
+    }
+
+    @Test
+    public void applyTranscodeMetadataFromUri_extractsFormatAndBitrate() {
+        com.eddyizm.tempus.model.Download download = new com.eddyizm.tempus.model.Download(new com.eddyizm.tempus.subsonic.models.Child("song-1"));
+        download.setSuffix("flac");
+        download.setContentType("audio/flac");
+        download.setSamplingRate(44100);
+        download.setBitDepth(16);
+
+        String uri = "https://subsonic.example.com/rest/stream?u=user&p=enc&v=1.16.1&c=tempus&format=opus&maxBitRate=128&id=song-1";
+        MusicUtil.applyTranscodeMetadataFromUri(download, uri);
+
+        assertEquals("opus", download.getSuffix());
+        assertEquals("audio/opus", download.getContentType());
+        assertEquals(Integer.valueOf(128), download.getBitrate());
+        assertNull(download.getSamplingRate());
+        assertNull(download.getBitDepth());
+    }
+
+    @Test
+    public void applyTranscodeMetadataFromUri_noFormatParamIsNoOp() {
+        com.eddyizm.tempus.model.Download download = new com.eddyizm.tempus.model.Download(new com.eddyizm.tempus.subsonic.models.Child("song-1"));
+        download.setSuffix("flac");
+        download.setContentType("audio/flac");
+        download.setSamplingRate(44100);
+        download.setBitDepth(16);
+
+        String uri = "https://subsonic.example.com/rest/download?u=user&p=enc&v=1.16.1&c=tempus&id=song-1";
+        MusicUtil.applyTranscodeMetadataFromUri(download, uri);
+
+        assertEquals("flac", download.getSuffix());
+        assertEquals("audio/flac", download.getContentType());
+        assertEquals(Integer.valueOf(44100), download.getSamplingRate());
+        assertEquals(Integer.valueOf(16), download.getBitDepth());
+    }
+
+    @Test
+    public void applyTranscodeMetadataFromUri_rawFormatIsNoOp() {
+        com.eddyizm.tempus.model.Download download = new com.eddyizm.tempus.model.Download(new com.eddyizm.tempus.subsonic.models.Child("song-1"));
+        download.setSuffix("flac");
+        download.setContentType("audio/flac");
+
+        String uri = "https://subsonic.example.com/rest/stream?u=user&p=enc&v=1.16.1&c=tempus&format=raw&maxBitRate=0&id=song-1";
+        MusicUtil.applyTranscodeMetadataFromUri(download, uri);
+
+        assertEquals("flac", download.getSuffix());
+        assertEquals("audio/flac", download.getContentType());
+    }
+
+    @Test
+    public void applyTranscodeMetadataFromUri_opaqueUriOrNullIsSafe() {
+        com.eddyizm.tempus.model.Download download = new com.eddyizm.tempus.model.Download(new com.eddyizm.tempus.subsonic.models.Child("song-1"));
+        download.setSuffix("flac");
+
+        MusicUtil.applyTranscodeMetadataFromUri(download, null);
+        assertEquals("flac", download.getSuffix());
+
+        MusicUtil.applyTranscodeMetadataFromUri(download, "mailto:nobody@example.com");
+        assertEquals("flac", download.getSuffix());
+
+        MusicUtil.applyTranscodeMetadataFromUri(null, "https://subsonic.example.com/rest/stream?format=opus");
+    }
+
+    @Test
+    public void songArtistSubtitle_hidesArtistMatchingAlbumArtist() {
+        Child song = new Child("song-1");
+        song.setArtist("  Varied Artists  ");
+        song.setAlbumArtist("VARIED ARTISTS");
+
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_showsDifferentArtistTrimmed() {
+        Child song = new Child("song-1");
+        song.setArtist("  Guest Artist  ");
+        song.setAlbumArtist("Album Artist");
+
+        assertEquals("Guest Artist", MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_showsArtistWhenAlbumArtistMissingOrBlank() {
+        Child song = new Child("song-1");
+        song.setArtist("Solo Artist");
+
+        assertEquals("Solo Artist", MusicUtil.getSongArtistSubtitle(song));
+
+        song.setAlbumArtist("   ");
+        assertEquals("Solo Artist", MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_hidesMissingArtist() {
+        Child song = new Child("song-1");
+        song.setAlbumArtist("Album Artist");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        song.setArtist("   ");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        assertNull(MusicUtil.getSongArtistSubtitle(null));
+    }
+
+    @Test
+    public void songArtistSubtitle_comparesWholeMultiArtistString() {
+        Child song = new Child("song-1");
+        song.setArtist("Artist A; Artist B");
+        song.setAlbumArtist("ARTIST A; ARTIST B");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        song.setAlbumArtist("Artist A");
+        assertEquals("Artist A; Artist B", MusicUtil.getSongArtistSubtitle(song));
     }
 }

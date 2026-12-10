@@ -266,6 +266,22 @@ public class MusicUtil {
         return "";
     }
 
+    /**
+     * Artist to show beneath a song title. A song whose artist is the album artist would repeat
+     * the album context, so it gets no subtitle.
+     */
+    public static String getSongArtistSubtitle(Child song) {
+        if (song == null) return null;
+
+        String artist = song.getArtist() == null ? null : song.getArtist().trim();
+        if (artist == null || artist.isEmpty()) return null;
+
+        String albumArtist = song.getAlbumArtist() == null ? null : song.getAlbumArtist().trim();
+        if (albumArtist != null && albumArtist.equalsIgnoreCase(artist)) return null;
+
+        return artist;
+    }
+
     public static String forceReadableString(String string) {
         if (string != null) {
             return getReadableString(string)
@@ -417,6 +433,56 @@ public class MusicUtil {
                 getBitratePreferenceForDownload());
     }
 
+    private static final Pattern QUERY_FORMAT_PATTERN = Pattern.compile("[?&]format=([^&]+)");
+    private static final Pattern QUERY_BITRATE_PATTERN = Pattern.compile("[?&]maxBitRate=([^&]+)");
+
+    /**
+     * Rewrites suffix/contentType/bitrate on a Download row using the format and
+     * maxBitRate baked into the download URI at queue time rather than the current
+     * preferences, so mid-batch preference changes cannot cause a mismatch.
+     *
+     * Falls back to no-op when the URI has no format param (raw / server-priority download).
+     *
+     * @return true when a non-raw transcode format was applied
+     */
+    public static boolean applyTranscodeMetadataFromUri(Download download, String downloadUri) {
+        if (download == null || downloadUri == null) return false;
+
+        String format = null;
+        String maxBitRate = null;
+
+        Matcher formatMatcher = QUERY_FORMAT_PATTERN.matcher(downloadUri);
+        if (formatMatcher.find()) {
+            format = formatMatcher.group(1);
+        }
+
+        Matcher bitrateMatcher = QUERY_BITRATE_PATTERN.matcher(downloadUri);
+        if (bitrateMatcher.find()) {
+            maxBitRate = bitrateMatcher.group(1);
+        }
+
+        if (format == null || format.equals("raw")) return false;
+
+        applyTranscodeMetadata(download, format, maxBitRate);
+        return true;
+    }
+
+    public static void applyBitrateFromUri(Download download, String downloadUri) {
+        if (download == null || downloadUri == null) return;
+
+        Matcher bitrateMatcher = QUERY_BITRATE_PATTERN.matcher(downloadUri);
+        if (bitrateMatcher.find()) {
+            String maxBitRate = bitrateMatcher.group(1);
+            try {
+                int parsed = Integer.parseInt(maxBitRate);
+                if (parsed > 0) {
+                    download.setBitrate(parsed);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
     // The same rewrite, for a caller that knows the format and ceiling a file was actually fetched
     // with rather than the ones configured now.
     public static void applyTranscodeMetadata(Download download, String format, String maxBitRate) {
@@ -424,13 +490,11 @@ public class MusicUtil {
         if (format == null || format.equals("raw")) return;
 
         download.setSuffix(format);
-        // Moves with the suffix, since the track info dialog reads it.
         String mime = audioMimeTypeForFormat(format);
         if (mime != null) download.setContentType(mime);
         download.setSamplingRate(null);
         download.setBitDepth(null);
 
-        // maxBitRate is the configured ceiling; "0" means no limit, so the real bitrate is unknown.
         Integer bitrate = null;
         try {
             int parsed = Integer.parseInt(maxBitRate);
@@ -441,6 +505,7 @@ public class MusicUtil {
     }
 
     // Inverse of audioFormatLabel. Null for an unrecognized format, so callers keep what they have.
+    // Also takes the container suffixes a server reports for a file, for Cast's stream type.
     public static String audioMimeTypeForFormat(String format) {
         if (format == null) return null;
         switch (format.toLowerCase()) {
@@ -448,6 +513,13 @@ public class MusicUtil {
             case "aac": return "audio/aac";
             case "mp3": return "audio/mpeg";
             case "flac": return "audio/flac";
+            case "m4a":
+            case "m4b":
+            case "mp4": return "audio/mp4";
+            case "ogg":
+            case "oga": return "audio/ogg";
+            case "wav": return "audio/wav";
+            case "webm": return "audio/webm";
             default: return null;
         }
     }
