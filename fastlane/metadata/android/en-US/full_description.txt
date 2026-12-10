@@ -8,6 +8,7 @@ Features<br>
 <li>Streaming and Offline Mode: Stream music directly from your Subsonic server. Offline mode is currently under active development and may have limitations when using multiple servers.</li>
 <li>Playlist Management: Create, edit, and manage playlists to curate your perfect music collection.</li>
 <li>Gapless Playback: Experience uninterrupted playback with gapless listening mode.</li>
+<li>Auto Download: New experimental feature to save every successfully streamed song to download are for offline usage and save bandwidth.</li>
 <li>ReplayGain: Volume normalization, preamp offset and clipping prevention if your metadata provide the information.</li>
 <li>Scrobbling Integration: Optionally integrate Tempus with Last.fm or Listenbrainz.org to scrobble your played tracks, gather music insights, and further personalize your music recommendations, if supported by your Subsonic server.</li>
 <li>Podcasts: If your Subsonic server supports it, listen to podcasts directly within Tempus, expanding your audio entertainment options.</li>

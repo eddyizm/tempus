@@ -266,6 +266,22 @@ public class MusicUtil {
         return "";
     }
 
+    /**
+     * Artist to show beneath a song title. A song whose artist is the album artist would repeat
+     * the album context, so it gets no subtitle.
+     */
+    public static String getSongArtistSubtitle(Child song) {
+        if (song == null) return null;
+
+        String artist = song.getArtist() == null ? null : song.getArtist().trim();
+        if (artist == null || artist.isEmpty()) return null;
+
+        String albumArtist = song.getAlbumArtist() == null ? null : song.getAlbumArtist().trim();
+        if (albumArtist != null && albumArtist.equalsIgnoreCase(artist)) return null;
+
+        return artist;
+    }
+
     public static String forceReadableString(String string) {
         if (string != null) {
             return getReadableString(string)
@@ -489,6 +505,7 @@ public class MusicUtil {
     }
 
     // Inverse of audioFormatLabel. Null for an unrecognized format, so callers keep what they have.
+    // Also takes the container suffixes a server reports for a file, for Cast's stream type.
     public static String audioMimeTypeForFormat(String format) {
         if (format == null) return null;
         switch (format.toLowerCase()) {
@@ -496,6 +513,13 @@ public class MusicUtil {
             case "aac": return "audio/aac";
             case "mp3": return "audio/mpeg";
             case "flac": return "audio/flac";
+            case "m4a":
+            case "m4b":
+            case "mp4": return "audio/mp4";
+            case "ogg":
+            case "oga": return "audio/ogg";
+            case "wav": return "audio/wav";
+            case "webm": return "audio/webm";
             default: return null;
         }
     }
