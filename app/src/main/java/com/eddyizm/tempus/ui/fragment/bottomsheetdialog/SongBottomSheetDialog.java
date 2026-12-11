@@ -222,18 +222,12 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
 
         downloadButton = view.findViewById(R.id.download_text_view);
         downloadButton.setOnClickListener(v -> {
-            if (Preferences.getDownloadDirectoryUri() == null) {
-                Download download = new Download(song);
-                download.setPlaylistId(playlistId);
-                download.setPlaylistName(playlistName);
-
-                DownloadUtil.getDownloadTracker(requireContext()).download(
-                        MappingUtil.mapDownload(song),
-                        download
-                );
-            } else {
-                ExternalAudioWriter.downloadToUserDirectory(requireContext(), song, playlistId, playlistName);
-            }
+            DownloadUtil.downloadMissingWithToast(
+                    requireContext(),
+                    Collections.singletonList(song),
+                    playlistId,
+                    playlistName,
+                    DownloadUtil.DownloadType.TRACK);
             dismissBottomSheet();
         });
 

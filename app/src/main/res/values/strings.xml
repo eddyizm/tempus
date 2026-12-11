@@ -38,6 +38,7 @@
     <string name="album_bottom_sheet_remove_all">Remove all</string>
     <string name="album_bottom_sheet_share">Share</string>
     <string name="album_bottom_sheet_shuffle">Shuffle</string>
+    <string name="album_download_already_downloaded">All of this album\'s songs are already downloaded or queued</string>
     <string name="album_catalogue_title">Albums</string>
     <string name="album_catalogue_title_expanded">Browse Albums</string>
     <string name="album_error_retrieving_artist">Error retrieving artist</string>
@@ -267,6 +268,7 @@
     <string name="menu_download_all_button">Download all</string>
     <string name="menu_rate_album">Rate album</string>
     <string name="menu_download_label">Download</string>
+    <string name="playlist_download_already_downloaded">All tracks in this playlist are already downloaded</string>
     <string name="menu_filter_all">All</string>
     <string name="menu_filter_download">Downloaded</string>
     <string name="menu_group_by_album">Album</string>
@@ -701,6 +703,7 @@
     <string name="song_bottom_sheet_undo">Undo</string>
     <string name="song_bottom_sheet_undo_failure">Failed to put the song back</string>
     <string name="song_bottom_sheet_share">Share</string>
+    <string name="track_download_already_downloaded">This song is already downloaded or queued</string>
     <string name="song_list_page_added_to_queue">Added to queue</string>
     <string name="song_list_page_all">All songs</string>
     <string name="song_list_page_all_empty">No songs found. Your server may not support listing every song with an empty search.</string>
