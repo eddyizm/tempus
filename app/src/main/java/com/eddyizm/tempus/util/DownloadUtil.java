@@ -413,20 +413,25 @@ public final class DownloadUtil {
         }
     }
 
-    public static void downloadMissingWithToast(Context context, List<Child> songs, String playlistId, String playlistName) {
+    public enum DownloadType { ALBUM, TRACK }
+
+    public static void downloadMissingWithToast(Context context, List<Child> songs, String playlistId, String playlistName, DownloadType type) {
         Context appContext = context.getApplicationContext();
-        downloadMissing(appContext, songs, playlistId, playlistName, queued -> showQueuedToast(appContext, queued));
+        downloadMissing(appContext, songs, playlistId, playlistName, queued -> showQueuedToast(appContext, queued, type));
     }
 
-    public static void showQueuedToast(Context context, int queued) {
+    public static void showQueuedToast(Context context, int queued, DownloadType type) {
         Context appContext = context.getApplicationContext();
+        boolean isAlbum = type == DownloadType.ALBUM;
         String message;
         if (queued > 0 && waitsForNetwork(appContext)) {
             message = appContext.getResources().getQuantityString(R.plurals.artist_download_waiting_for_network, queued, queued);
         } else if (queued > 0) {
             message = appContext.getResources().getQuantityString(R.plurals.songs_download_started, queued, queued);
         } else if (queued == 0) {
-            message = appContext.getString(R.string.artist_download_already_downloaded);
+            message = appContext.getString(isAlbum
+                    ? R.string.album_download_already_downloaded
+                    : R.string.track_download_already_downloaded);
         } else {
             message = appContext.getString(R.string.artist_download_not_started);
         }

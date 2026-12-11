@@ -197,7 +197,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
             Context appContext = requireContext().getApplicationContext();
             new AlbumRepository().getAlbumTracks(
                     album.getId(),
-                    tracks -> DownloadUtil.downloadMissingWithToast(appContext, tracks, null, null),
+                    tracks -> DownloadUtil.downloadMissingWithToast(appContext, tracks, null, null, DownloadUtil.DownloadType.ALBUM),
                     () -> Toast.makeText(appContext, R.string.artist_download_load_failed, Toast.LENGTH_SHORT).show());
             dismissBottomSheet();
         });
