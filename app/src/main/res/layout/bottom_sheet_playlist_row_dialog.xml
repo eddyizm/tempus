@@ -140,6 +140,21 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/remove_all_row"
+                style="@style/BottomSheetIconRow">
+
+                <ImageView
+                    style="@style/BottomSheetIconRowIcon"
+                    android:src="@drawable/ic_delete" />
+
+                <TextView
+                    style="@style/LabelMedium"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/album_bottom_sheet_remove_all" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/edit_playlist_row"
                 style="@style/BottomSheetIconRow">
 

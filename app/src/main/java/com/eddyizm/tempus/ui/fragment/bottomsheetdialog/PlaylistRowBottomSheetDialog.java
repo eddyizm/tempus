@@ -12,6 +12,7 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
 import androidx.navigation.fragment.NavHostFragment;
 
@@ -19,6 +20,7 @@ import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.PlaylistRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.service.MediaManager;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.Playlist;
@@ -27,6 +29,7 @@ import com.eddyizm.tempus.ui.dialog.PlaylistEditorDialog;
 import com.eddyizm.tempus.util.AppShortcuts;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.DownloadUtil;
+import com.eddyizm.tempus.util.ExternalAudioReader;
 import com.eddyizm.tempus.util.ExternalAudioWriter;
 import com.eddyizm.tempus.util.LiveDataUtils;
 import com.eddyizm.tempus.util.MappingUtil;
@@ -47,6 +50,10 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
 
     private Playlist playlist;
     private AlertDialog deleteDialog;
+    private View downloadAllRow;
+    private View removeAllRow;
+    private List<Child> currentTracks = Collections.emptyList();
+    private List<MediaItem> currentMediaItems = Collections.emptyList();
 
     @Nullable
     @Override
@@ -104,21 +111,34 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
             Toast.makeText(activity, R.string.playlist_added_to_queue, Toast.LENGTH_SHORT).show();
         }));
 
-        view.findViewById(R.id.download_all_row).setOnClickListener(v -> withSongs((activity, songs) -> {
-            if (Preferences.getDownloadDirectoryUri() == null) {
-                DownloadUtil.getDownloadTracker(activity).download(
-                        MappingUtil.mapDownloads(songs),
-                        songs.stream().map(child -> {
-                            Download toDownload = new Download(child);
-                            toDownload.setPlaylistId(playlist.getId());
-                            toDownload.setPlaylistName(playlist.getName());
-                            return toDownload;
-                        }).collect(Collectors.toList())
-                );
-            } else {
-                songs.forEach(child -> ExternalAudioWriter.downloadToUserDirectory(activity, child, playlist.getId(), playlist.getName()));
-            }
-        }));
+        downloadAllRow = view.findViewById(R.id.download_all_row);
+        downloadAllRow.setVisibility(View.VISIBLE);
+        removeAllRow = view.findViewById(R.id.remove_all_row);
+
+        downloadAllRow.setOnClickListener(v -> withSongs((activity, songs) ->
+                DownloadUtil.downloadMissingWithToast(activity, songs, playlist.getId(), playlist.getName(), DownloadUtil.DownloadType.PLAYLIST)
+        ));
+
+        LiveDataUtils.observePlaylistSongsOnce(getViewLifecycleOwner(), playlist.getId(), songs -> {
+            currentTracks = songs != null ? songs : Collections.emptyList();
+            currentMediaItems = MappingUtil.mapDownloads(currentTracks);
+
+            removeAllRow.setOnClickListener(v -> {
+                if (Preferences.getDownloadDirectoryUri() == null) {
+                    List<Download> downloads = currentTracks.stream().map(child -> {
+                        Download d = new Download(child);
+                        d.setPlaylistId(playlist.getId());
+                        d.setPlaylistName(playlist.getName());
+                        return d;
+                    }).collect(Collectors.toList());
+                    DownloadUtil.getDownloadTracker(requireContext()).remove(currentMediaItems, downloads);
+                } else {
+                    currentTracks.forEach(ExternalAudioReader::delete);
+                }
+                dismiss();
+            });
+            updateDownloadRowsVisibility();
+        });
 
         view.findViewById(R.id.edit_playlist_row).setOnClickListener(v -> {
             NavHostFragment.findNavController(this).navigate(R.id.playlistEditorFragment, playlistBundle());
@@ -211,4 +231,49 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
 
         dismiss();
     }
+
+private void updateDownloadRowsVisibility() {
+    updateRemoveAllVisibility();
+    updateDownloadAllVisibility();
+}
+
+private void updateDownloadAllVisibility() {
+    if (downloadAllRow == null) {
+        return;
+    }
+
+    if (currentTracks == null || currentTracks.isEmpty()) {
+        downloadAllRow.setVisibility(View.GONE);
+        return;
+    }
+
+    if (Preferences.getDownloadDirectoryUri() == null) {
+        DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+        boolean allDownloaded = currentTracks.stream().allMatch(song -> manager.isDownloaded(song.getId()));
+        downloadAllRow.setVisibility(allDownloaded ? View.GONE : View.VISIBLE);
+    } else {
+        boolean allLocal = currentTracks.stream().allMatch(song -> ExternalAudioReader.getUri(song) != null);
+        downloadAllRow.setVisibility(allLocal ? View.GONE : View.VISIBLE);
+    }
+}
+
+private void updateRemoveAllVisibility() {
+    if (removeAllRow == null) {
+        return;
+    }
+
+    if (currentTracks == null || currentTracks.isEmpty()) {
+        removeAllRow.setVisibility(View.GONE);
+        return;
+    }
+
+    if (Preferences.getDownloadDirectoryUri() == null) {
+        DownloaderManager manager = DownloadUtil.getDownloadTracker(requireContext());
+        boolean anyDownloaded = currentTracks.stream().anyMatch(song -> manager.isDownloaded(song.getId()));
+        removeAllRow.setVisibility(anyDownloaded ? View.VISIBLE : View.GONE);
+    } else {
+        boolean hasLocal = currentTracks.stream().anyMatch(song -> ExternalAudioReader.getUri(song) != null);
+        removeAllRow.setVisibility(hasLocal ? View.VISIBLE : View.GONE);
+    }
+}
 }
