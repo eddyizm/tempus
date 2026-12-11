@@ -192,9 +192,13 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
         }));
 
         downloadAllRow = view.findViewById(R.id.download_all_text_view);
+        downloadAllRow.setVisibility(View.VISIBLE);
         downloadAllRow.setOnClickListener(v -> {
-            if (currentAlbumTracks.isEmpty()) return;
-            DownloadUtil.downloadMissingWithToast((MainActivity) requireActivity(), currentAlbumTracks, null, null);
+            Context appContext = requireContext().getApplicationContext();
+            new AlbumRepository().getAlbumTracks(
+                    album.getId(),
+                    tracks -> DownloadUtil.downloadMissingWithToast(appContext, tracks, null, null),
+                    () -> Toast.makeText(appContext, R.string.artist_download_load_failed, Toast.LENGTH_SHORT).show());
             dismissBottomSheet();
         });
 
