@@ -7,10 +7,14 @@ import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import android.util.LruCache
+import android.view.ContextThemeWrapper
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import com.bumptech.glide.Glide
 import com.bumptech.glide.signature.ObjectKey
+import com.eddyizm.tempus.R
 import com.eddyizm.tempus.glide.CustomGlideRequest
 import com.eddyizm.tempus.provider.AlbumArtContentProvider
 import com.eddyizm.tempus.util.Preferences
@@ -39,6 +43,12 @@ class SyncBitmapLoader(
     private val cache = LruCache<Uri, Bitmap>(CACHE_SIZE)
     private val prewarmingUris = ConcurrentHashMap.newKeySet<Uri>()
     private val executor: ExecutorService = Executors.newFixedThreadPool(2)
+
+    /** Shown when a cover fails to load. Never cached, so the next load asks the server again. */
+    private val placeholder: Bitmap by lazy {
+        val themed = ContextThemeWrapper(context, R.style.AppTheme)
+        AppCompatResources.getDrawable(themed, R.drawable.ic_placeholder_song)!!.toBitmap(MAX_ART_SIZE, MAX_ART_SIZE)
+    }
 
     override fun supportsMimeType(mimeType: String): Boolean {
         return mimeType.startsWith("image/")
@@ -108,7 +118,8 @@ class SyncBitmapLoader(
                 cache.put(uri, bitmap)
                 future.set(bitmap)
             } catch (e: Exception) {
-                future.setException(e)
+                Log.w(TAG, "Artwork load failed for $uri", e)
+                future.set(placeholder)
             }
         }
         return future

@@ -67,6 +67,11 @@ public class IPv6StringLoader implements ModelLoader<String, InputStream> {
                     callback.onLoadFailed(new IOException("Request failed with status code: " + response.code()));
                     return;
                 }
+                // Navidrome sends its placeholder for art it hasn't resolved yet as no-store; cached, it would stick.
+                if (response.cacheControl().noStore() && response.request().url().encodedPath().endsWith("/getCoverArt")) {
+                    callback.onLoadFailed(new IOException("Server sent a no-store image"));
+                    return;
+                }
 
                 ResponseBody body = response.body();
                 if (body == null) {
