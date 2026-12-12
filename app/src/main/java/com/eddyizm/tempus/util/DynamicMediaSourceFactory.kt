@@ -53,13 +53,15 @@ class DynamicMediaSourceFactory(
             }
 
             else -> {
-                val extractorsFactory: ExtractorsFactory = DefaultExtractorsFactory()
-
                 val uri = mediaItem.localConfiguration?.uri
                 val isTranscoding = uri?.getQueryParameter("format") != null && uri.getQueryParameter("format") != "raw"
 
                 // A reconnect resumes with a range request, which radio and the transcodes the app asks for do not support.
                 val watched = !isRadio && !isTranscoding
+                val durationSeconds = mediaItem.mediaMetadata.extras?.getInt("duration", 0) ?: 0
+                val extractorsFactory: ExtractorsFactory =
+                    if (watched && durationSeconds > 0) KnownDurationExtractorsFactory(DefaultExtractorsFactory(), durationSeconds * C.MICROS_PER_SECOND)
+                    else DefaultExtractorsFactory()
                 val loadingFactory = if (watched) StallDetectingDataSource.Factory(dataSourceFactory, mediaItem) else dataSourceFactory
                 val progressiveFactory = ProgressiveMediaSource.Factory(loadingFactory, extractorsFactory)
                 if (watched) progressiveFactory.setLoadErrorHandlingPolicy(StallDetectingDataSource.RetryPolicy())

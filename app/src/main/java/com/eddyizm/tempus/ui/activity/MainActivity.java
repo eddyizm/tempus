@@ -24,6 +24,7 @@ import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LiveData;
@@ -33,6 +34,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
+import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.NavController;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
@@ -72,6 +74,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.navigation.NavigationView;
 import com.google.common.util.concurrent.MoreExecutors;
 
+import java.util.Collections;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
@@ -164,7 +167,6 @@ public class MainActivity extends BaseActivity {
         setupLoginRedirection(savedInstanceState != null);
         toggleNavigationDrawerLockOnOrientationChange();
         checkConnectionType();
-        getOpenSubsonicExtensions();
         checkTempusUpdate();
 
         DownloadRepair.repairIfNeeded(this);
@@ -525,6 +527,7 @@ public class MainActivity extends BaseActivity {
     }
 
     public void goFromLogin() {
+        getOpenSubsonicExtensions();
         setBottomSheetInPeek(mainViewModel.isQueueLoaded());
         new PlaylistRepository().syncKeptPlaylists(getApplicationContext());
         goToHome();
@@ -574,6 +577,7 @@ public class MainActivity extends BaseActivity {
 
         // TODO Enter all settings to be reset
         Preferences.setOpenSubsonic(false);
+        Preferences.setOpenSubsonicExtensions(Collections.emptyList());
         Preferences.setPlaybackSpeed(1.0f);
         Preferences.setSkipSilenceMode(false);
         Preferences.setDataSavingMode(false);
@@ -700,15 +704,26 @@ public class MainActivity extends BaseActivity {
         NavController nc = navigationController.getNavController();
         int id = nc.getCurrentDestination().getId();
         if (id == R.id.loginFragment) return;
+        NavBackStackEntry entry = nc.getCurrentBackStackEntry();
+        Bundle args = entry != null ? entry.getArguments() : null;
+        Fragment page = entry != null
+                ? getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment)
+                        .getChildFragmentManager().findFragmentByTag(entry.getId())
+                : null;
+        Bundle pageArgs = page != null ? page.getArguments() : null;
+        if (args != null && (pageArgs == null || !pageArgs.containsKey(Constants.AUTO_PLAY))) {
+            args.remove(Constants.AUTO_PLAY);
+        }
         resetViewModel();
         nc.popBackStack(id, true);
-        nc.navigate(id);
+        nc.navigate(id, args);
     }
 
     private void getOpenSubsonicExtensions() {
         if (Preferences.getToken() != null || Preferences.getPassword() != null) {
+            String serverId = Preferences.getServerId();
             mainViewModel.getOpenSubsonicExtensions().observe(this, openSubsonicExtensions -> {
-                if (openSubsonicExtensions != null) {
+                if (openSubsonicExtensions != null && Objects.equals(serverId, Preferences.getServerId())) {
                     Preferences.setOpenSubsonicExtensions(openSubsonicExtensions);
                 }
             });
