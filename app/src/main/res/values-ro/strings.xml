@@ -188,6 +188,8 @@
     <string name="login_title">Servere Subsonic</string>
     <string name="login_title_expanded">Servere Subsonic</string>
     <string name="media_route_menu_title">Cast</string>
+    <string name="menu_play_shuffle_button">Amestecare</string>
+    <string name="menu_add_to_queue_button">Adăugați la coadă</string>
     <string name="menu_add_to_playlist_button">Adăugați la playlist</string>
     <string name="menu_download_all_button">Descărcați tot</string>
     <string name="menu_rate_album">Evaluați albumul</string>
