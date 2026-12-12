@@ -200,6 +200,8 @@ fun PlayerQueueItem(
                 ) {
                     // Artwork with play/pause overlay
                     QueueArtwork(
+                        trackId = item.song.id,
+                        albumId = item.song.albumId,
                         coverArtId = item.song.coverArtId,
                         size = 160,
                         cornerRadius = cornerRadius,
@@ -315,6 +317,8 @@ fun PlayerQueueItem(
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun QueueArtwork(
+    trackId: String?,
+    albumId: String?,
     coverArtId: String?,
     modifier: Modifier = Modifier,
     artworkUri: Uri? = null,
@@ -336,6 +340,12 @@ private fun QueueArtwork(
     }
     val placeholder = placeholder(placeholderContent)
     val dataSaving = rememberDataSavingMode()
+    val model = artworkUri ?: CustomGlideRequest.createModel(
+        trackId?.takeIf { it.isNotEmpty() },
+        albumId?.takeIf { it.isNotEmpty() },
+        coverArtId?.takeIf { it.isNotEmpty() },
+        size
+    )
 
     Box(
         modifier = modifier
@@ -343,19 +353,19 @@ private fun QueueArtwork(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
-        if (coverArtId.isNullOrEmpty() && artworkUri == null) {
+        if (model == null) {
             placeholderContent()
         } else {
             GlideImage(
-                model = artworkUri ?: CustomGlideRequest.createUrl(coverArtId, size),
+                model = model,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 requestBuilderTransform = { request ->
                     var transformed = request
-                        .signature(ObjectKey(coverArtId ?: artworkUri.toString()))
+                        .signature(ObjectKey(coverArtId ?: artworkUri?.toString() ?: trackId ?: albumId ?: 0))
                         .diskCacheStrategy(CustomGlideRequest.DEFAULT_DISK_CACHE_STRATEGY)
-                    if (dataSaving) {
+                    if (dataSaving && model !is com.eddyizm.tempus.glide.CoverArtRequest) {
                         transformed = transformed.onlyRetrieveFromCache(true)
                     }
                     if (artworkUri != null) {
