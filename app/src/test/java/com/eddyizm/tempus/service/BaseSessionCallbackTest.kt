@@ -22,12 +22,14 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.times
 import org.mockito.kotlin.never
+import org.mockito.kotlin.same
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mockConstruction
@@ -99,6 +101,7 @@ class BaseSessionCallbackTest {
         val player = mock<Player>()
 
         whenever(context.getString(anyInt())).thenReturn("mock_string")
+        whenever(player.mediaItemCount).thenReturn(10)
         whenever(session.player).thenReturn(player)
         whenever(session.isMediaNotificationController(any())).thenReturn(false)
         whenever(session.isAutomotiveController(any())).thenReturn(false)
@@ -108,8 +111,10 @@ class BaseSessionCallbackTest {
 
         mockConstruction(SessionCommand::class.java).use {
             val callback = BaseSessionCallback(context, service)
+            callback.carQueue.attach(session)
+            callback.carQueue.setCarConnected(true)
             val result = callback.onConnect(session, controller)
-            assertEquals(callback.legacyPlayerCommands, result.availablePlayerCommands)
+            assertSame(callback.legacyPlayerCommands, result.availablePlayerCommands)
         }
     }
 
@@ -130,7 +135,7 @@ class BaseSessionCallbackTest {
 
         mockConstruction(SessionCommand::class.java).use {
             val result = BaseSessionCallback(context, service).onConnect(session, controller)
-            assertEquals(
+            assertSame(
                 MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
                 result.availablePlayerCommands
             )
@@ -163,8 +168,61 @@ class BaseSessionCallbackTest {
             mockConstruction(SessionCommand::class.java).use {
                 val callback = BaseSessionCallback(context, service)
                 val result = callback.onConnect(session, controller)
-                assertEquals(callback.legacyPlayerCommands, result.availablePlayerCommands)
+                assertSame(callback.legacyPlayerCommands, result.availablePlayerCommands)
             }
+        }
+    }
+
+    @Test
+    fun onConnect_notificationControllerInTheCar_getsTheQueue() {
+        val context = mock<Context>()
+        val session = mock<MediaSession>()
+        val player = mock<Player>()
+        val notification = mock<ControllerInfo>()
+        val app = mock<App>()
+        val preferences = mock<SharedPreferences>()
+        whenever(context.getString(anyInt())).thenReturn("mock_string")
+        whenever(player.mediaItemCount).thenReturn(10)
+        whenever(session.player).thenReturn(player)
+        whenever(session.isMediaNotificationController(notification)).thenReturn(true)
+        whenever(notification.controllerVersion).thenReturn(Int.MAX_VALUE)
+        whenever(app.preferences).thenReturn(preferences)
+
+        mockStatic(App::class.java).use { appStatic ->
+            appStatic.`when`<App> { App.getInstance() }.thenReturn(app)
+
+            mockConstruction(SessionCommand::class.java).use {
+                val callback = BaseSessionCallback(context, mock())
+                callback.carQueue.attach(session)
+                callback.carQueue.setCarConnected(true)
+                val result = callback.onConnect(session, notification)
+
+                assertSame(callback.carQueue.withQueue, result.availablePlayerCommands)
+            }
+        }
+    }
+
+    @Test
+    fun carQueueInTheCar_sendsTheNotificationSessionCommands() {
+        val context = mock<Context>()
+        val session = mock<MediaSession>()
+        val player = mock<Player>()
+        val notification = mock<ControllerInfo>()
+        whenever(context.getString(anyInt())).thenReturn("mock_string")
+        whenever(player.mediaItemCount).thenReturn(10)
+        whenever(session.player).thenReturn(player)
+        whenever(session.mediaNotificationControllerInfo).thenReturn(notification)
+
+        mockConstruction(SessionCommand::class.java).use {
+            val callback = BaseSessionCallback(context, mock())
+            callback.carQueue.attach(session)
+            callback.carQueue.setCarConnected(true)
+
+            verify(session).setAvailableCommands(
+                same(notification),
+                same(callback.mediaNotificationSessionCommands),
+                any()
+            )
         }
     }
 

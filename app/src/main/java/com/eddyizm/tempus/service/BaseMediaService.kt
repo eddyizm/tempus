@@ -35,6 +35,8 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.equalizer.BuiltinBackend
+import com.eddyizm.tempus.car.CarConnectionWatcher
+import com.eddyizm.tempus.car.CarQueue
 import com.eddyizm.tempus.equalizer.EqualizerBackend
 import com.eddyizm.tempus.equalizer.EqualizerManager
 import com.eddyizm.tempus.equalizer.ExternalBackend
@@ -89,6 +91,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     protected lateinit var exoplayer: ExoPlayer
     protected lateinit var mediaLibrarySession: MediaLibrarySession
     protected var sessionCallback: MediaLibrarySession.Callback? = null
+    private var carQueue: CarQueue? = null
+    private var carConnectionWatcher: CarConnectionWatcher? = null
     private var upnpRouteProvider: UpnpRouteProvider? = null
     private var upnpPlayer: UpnpPlayer? = null
     private lateinit var bitmapLoader: SyncBitmapLoader
@@ -855,6 +859,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             newPlayer.playWhenReady = isPlaying
             newPlayer.prepare()
         }
+        carQueue?.follow(newPlayer)
         mediaLibrarySession.player = newPlayer
         (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(oldPlayer, newPlayer)
     }
@@ -951,6 +956,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()
+        carConnectionWatcher = CarConnectionWatcher(this) { connected ->
+            carQueue?.setCarConnected(connected)
+        }.also { it.start() }
         initializeEqualizer()
         initializeNetworkListener()
         applyUpnpSwitch()
@@ -980,6 +988,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
         FavoriteRegistry.onChange = null
+        carConnectionWatcher?.release()
         releaseNetworkCallback()
         equalizerManager.release(exoplayer.audioSessionId)
         ReplayGainUtil.release()
@@ -1071,12 +1080,15 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
         bitmapLoader = SyncBitmapLoader(applicationContext)
 
+        val callback = getMediaLibrarySessionCallback()
+        carQueue = (callback as? BaseSessionCallback)?.carQueue?.also { it.follow(player) }
         mediaLibrarySession =
-            MediaLibrarySession.Builder(this, player, getMediaLibrarySessionCallback())
+            MediaLibrarySession.Builder(this, player, callback)
                 .setSessionActivity(sessionActivityPendingIntent)
                 .setPeriodicPositionUpdateEnabled(false)
                 .setBitmapLoader(bitmapLoader)
                 .build()
+        carQueue?.attach(mediaLibrarySession)
     }
 
     private fun initializeNetworkListener() {
