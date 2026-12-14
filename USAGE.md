@@ -420,6 +420,10 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
+### Connection information
+
+**Settings → General → Connection information** shows the current server name, username, configured URLs, last selected address and authentication options without signing out. Secrets are hidden, and the information is available offline. Reopen the dialog to refresh the selected address.
+
 ### Finding a setting
 
 Tap the search icon at the top of Settings and type part of a setting's name or description. Only the matching settings stay on screen, each under its page. Capital letters and accents are ignored, and a match on a page name, such as **Sound**, shows that whole page. The options on the Theme screen are not searched, so search for **Theme** to find that screen.

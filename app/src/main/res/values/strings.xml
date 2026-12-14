@@ -988,4 +988,15 @@
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
 
+    <string name="settings_connection_information_title">Connection information</string>
+    <string name="settings_connection_information_summary">View current server settings</string>
+    <string name="connection_selected_url">Last selected URL</string>
+    <string name="connection_type">Selected address type</string>
+    <string name="connection_unknown">Unknown</string>
+    <string name="connection_unavailable">Not available</string>
+    <string name="connection_not_configured">Not configured</string>
+    <string name="connection_configured">Configured</string>
+    <string name="connection_enabled">Enabled</string>
+    <string name="connection_disabled">Disabled</string>
+    <string name="connection_plaintext_explanation">Plaintext password authentication is separate from HTTPS transport encryption.</string>
 </resources>
