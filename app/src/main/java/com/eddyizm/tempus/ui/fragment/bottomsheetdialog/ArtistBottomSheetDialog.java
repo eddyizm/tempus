@@ -25,6 +25,8 @@ import com.eddyizm.tempus.subsonic.models.ArtistID3;
 import com.eddyizm.tempus.ui.activity.MainActivity;
 import com.eddyizm.tempus.ui.dialog.PlaylistChooserDialog;
 import java.util.ArrayList;
+
+import com.eddyizm.tempus.ui.dialog.RatingDialog;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.ArtistDownload;
 import com.eddyizm.tempus.util.MusicUtil;
@@ -130,6 +132,17 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
                 }
             });
         });
+
+        TextView play = view.findViewById(R.id.play_text_view);
+        play.setOnClickListener(v -> artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), songs -> {
+            MainActivity activity = (MainActivity) getActivity();
+            if (activity == null || songs == null || songs.isEmpty()) return;
+
+            MediaManager.startQueue(activity.getMediaBrowserListenableFuture(), songs, 0);
+            activity.setBottomSheetInPeek(true);
+
+            dismissBottomSheet();
+        }));
 
         TextView playRandom = view.findViewById(R.id.play_random_text_view);
         playRandom.setOnClickListener(v -> {
@@ -243,6 +256,18 @@ public class ArtistBottomSheetDialog extends BottomSheetDialogFragment implement
             };
 
             artistBottomSheetViewModel.getArtistAllTracks().observe(getViewLifecycleOwner(), observer);
+        });
+
+        View rate = view.findViewById(R.id.rate_text_view);
+        rate.setOnClickListener(v -> {
+            Bundle bundle = new Bundle();
+            bundle.putParcelable(Constants.ARTIST_OBJECT, artist);
+
+            RatingDialog dialog = new RatingDialog();
+            dialog.setArguments(bundle);
+            dialog.show(requireActivity().getSupportFragmentManager(), null);
+
+            dismissBottomSheet();
         });
 
         TextView downloadAll = view.findViewById(R.id.download_all_text_view);

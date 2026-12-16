@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ToggleButton;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -76,6 +77,23 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         titlePlaylist.setText(playlist.getName());
         titlePlaylist.setSelected(true);
 
+        ToggleButton favoriteToggle = view.findViewById(R.id.button_favorite);
+
+        playlistRepository.getPinnedPlaylists().observe(getViewLifecycleOwner(), pinned -> {
+            boolean isPinned = pinned != null && pinned.stream()
+                    .anyMatch(each -> each.getPlaylistId().equals(playlist.getId()));
+            favoriteToggle.setChecked(isPinned);
+        });
+
+        favoriteToggle.setOnClickListener(v -> {
+            playlistRepository.insertIfAbsent(playlist);
+            if (favoriteToggle.isChecked()) {
+                playlistRepository.pin(playlist.getId());
+            } else {
+                playlistRepository.unpin(playlist.getId());
+            }
+        });
+
         TextView countPlaylist = view.findViewById(R.id.playlist_count_text_view);
         countPlaylist.setText(view.getContext().getString(R.string.playlist_counted_tracks, playlist.getSongCount(), MusicUtil.getReadableDurationString(playlist.getDuration(), false)));
 
@@ -132,19 +150,6 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
             dismiss();
         });
 
-        View pin = view.findViewById(R.id.pin_row);
-        View unpin = view.findViewById(R.id.unpin_row);
-
-        playlistRepository.getPinnedPlaylists().observe(getViewLifecycleOwner(), pinned -> {
-            boolean isPinned = pinned.stream().anyMatch(each -> each.getPlaylistId().equals(playlist.getId()));
-
-            pin.setVisibility(isPinned ? View.GONE : View.VISIBLE);
-            unpin.setVisibility(isPinned ? View.VISIBLE : View.GONE);
-        });
-
-        pin.setOnClickListener(v -> setPinned(true));
-        unpin.setOnClickListener(v -> setPinned(false));
-
         view.findViewById(R.id.delete_row).setOnClickListener(v -> deleteDialog = new MaterialAlertDialogBuilder(requireActivity())
                 .setTitle(R.string.playlist_editor_dialog_neutral_button)
                 .setMessage(playlist.getName())
@@ -198,17 +203,5 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
         super.onDestroyView();
         if (deleteDialog != null && deleteDialog.isShowing()) deleteDialog.dismiss();
         deleteDialog = null;
-    }
-
-    private void setPinned(boolean isNowPinned) {
-        playlistRepository.insertIfAbsent(playlist);
-
-        if (isNowPinned) {
-            playlistRepository.pin(playlist.getId());
-        } else {
-            playlistRepository.unpin(playlist.getId());
-        }
-
-        dismiss();
     }
 }

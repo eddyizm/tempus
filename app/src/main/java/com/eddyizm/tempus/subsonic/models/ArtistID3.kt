@@ -15,6 +15,8 @@ open class ArtistID3(
     var coverArtId: String? = null,
     var albumCount: Int = 0,
     var starred: Date? = null,
+    var userRating: Int? = null,
+
 ) : Parcelable {
 
     /**
@@ -23,5 +25,5 @@ open class ArtistID3(
      * drops those lists so the object stays small when parceled into a navigation
      * argument / saved state. The artist page re-fetches the full artist anyway.
      */
-    fun strippedForNav(): ArtistID3 = ArtistID3(id, name, coverArtId, albumCount, starred)
+    fun strippedForNav(): ArtistID3 = ArtistID3(id, name, coverArtId, albumCount, starred, userRating)
 }

@@ -189,6 +189,13 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
             });
         });
 
+        TextView play = view.findViewById(R.id.play_text_view);
+        play.setOnClickListener(v -> {
+            MediaManager.startQueue(mediaBrowserListenableFuture, song);
+            ((MainActivity) requireActivity()).setBottomSheetInPeek(true);
+            dismissBottomSheet();
+        });
+
         TextView playNext = view.findViewById(R.id.play_next_text_view);
         playNext.setOnClickListener(v -> {
             MediaManager.enqueue(mediaBrowserListenableFuture, song, true);
