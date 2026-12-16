@@ -777,9 +777,11 @@ public class MainActivity extends BaseActivity {
         if (!pendingOpenNowPlaying) return;
         if (!isUserAuthenticated()) return;
         pendingOpenNowPlaying = false;
-        if (navController != null && navController.getCurrentDestination() != null
-                && navController.getCurrentDestination().getId() == R.id.settingsFragment) {
-            navController.popBackStack(R.id.settingsFragment, true);
+        if (navController != null && navController.getCurrentDestination() != null) {
+            int destinationId = navController.getCurrentDestination().getId();
+            if (destinationId == R.id.settingsFragment || destinationId == R.id.connectionInformationFragment) {
+                navController.popBackStack(R.id.settingsFragment, true);
+            }
         }
         expandNowPlaying();
     }

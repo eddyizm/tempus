@@ -1009,5 +1009,5 @@
     <string name="connection_configured">Configured</string>
     <string name="connection_enabled">Enabled</string>
     <string name="connection_disabled">Disabled</string>
-    <string name="connection_plaintext_explanation">Plaintext password authentication is separate from HTTPS transport encryption.</string>
+    <string name="connection_information_row">%1$s\n%2$s</string>
 </resources>

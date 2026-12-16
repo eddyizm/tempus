@@ -1,8 +1,10 @@
 package com.eddyizm.tempus.util
 
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.annotation.Keep
 import androidx.core.content.edit
+import androidx.lifecycle.LiveData
 import androidx.media3.common.Player
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.model.HomeSector
@@ -27,7 +29,7 @@ object Preferences {
     private const val CLIENT_CERT = "client_cert"
     private const val CUSTOM_HEADERS = "custom_headers"
     private const val BATTERY_OPTIMIZATION = "battery_optimization"
-    internal const val SERVER_ID = "server_id"
+    private const val SERVER_ID = "server_id"
     private const val OPEN_SUBSONIC = "open_subsonic"
     private const val OPEN_SUBSONIC_EXTENSIONS = "open_subsonic_extensions"
     private const val LOCAL_ADDRESS = "local_address"
@@ -426,9 +428,32 @@ object Preferences {
 
     @JvmStatic
     fun getInUseServerAddress(): String? {
+        return getLastSelectedServerAddress() ?: getServer()
+    }
+
+    internal fun getLastSelectedServerAddress(): String? {
         return App.getInstance().preferences.getString(IN_USE_SERVER_ADDRESS, null)
             ?.takeIf { it.isNotBlank() }
-            ?: getServer()
+    }
+
+    internal fun connectionInformationChanges(): LiveData<Unit> = object : LiveData<Unit>() {
+        private val preferences = App.getInstance().preferences
+        private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                null, SERVER_ID, SERVER, LOCAL_ADDRESS, IN_USE_SERVER_ADDRESS, USER,
+                LOW_SECURITY, CLIENT_CERT, CUSTOM_HEADERS -> postValue(Unit)
+                else -> Unit
+            }
+        }
+
+        override fun onActive() {
+            preferences.registerOnSharedPreferenceChangeListener(listener)
+            value = Unit
+        }
+
+        override fun onInactive() {
+            preferences.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
 
     @JvmStatic

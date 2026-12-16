@@ -422,7 +422,7 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ### Connection information
 
-**Settings → General → Connection information** shows the current server name, username, configured URLs, last selected address and authentication options without signing out. Secrets are hidden, and the information is available offline. Reopen the dialog to refresh the selected address.
+Open **Settings → General → Connection information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The last selected address reflects Tempus’s stored selection. An older session may have no selection recorded. The information is available offline, and the back arrow returns to Settings.
 
 ### Finding a setting
 

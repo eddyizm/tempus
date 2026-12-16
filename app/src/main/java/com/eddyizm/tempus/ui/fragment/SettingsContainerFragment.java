@@ -59,7 +59,6 @@ import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.service.DownloaderService;
 import com.eddyizm.tempus.service.MediaService;
 import com.eddyizm.tempus.ui.activity.MainActivity;
-import com.eddyizm.tempus.ui.dialog.ConnectionInformationDialog;
 import com.eddyizm.tempus.ui.dialog.AppShortcutDialogs;
 import com.eddyizm.tempus.ui.dialog.ClearCoverArtCacheDialog;
 import com.eddyizm.tempus.ui.dialog.DeleteDownloadStorageDialog;
@@ -769,7 +768,8 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     }
     private void actionConnectionInformation() {
         findPreference("connection_information").setOnPreferenceClickListener(preference -> {
-            new ConnectionInformationDialog().show(getChildFragmentManager(), "connection_information");
+            NavHostFragment.findNavController(this)
+                    .navigate(R.id.action_settingsFragment_to_connectionInformationFragment);
             return true;
         });
     }
