@@ -17,8 +17,10 @@ import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.SubsonicPreferences;
 import com.eddyizm.tempus.ui.crash.CrashActivity;
 import com.eddyizm.tempus.upnp.UpnpRouteServices;
+import com.eddyizm.tempus.util.BasicAuthHeaderSource;
 import com.eddyizm.tempus.util.ClientCertManager;
 import com.eddyizm.tempus.util.Preferences;
+import com.eddyizm.tempus.util.ServerHeaders;
 
 import java.util.concurrent.Executors;
 
@@ -66,6 +68,7 @@ public class App extends Application {
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         ClientCertManager.setupSslSocketFactory(context);
+        ServerHeaders.register(BasicAuthHeaderSource.INSTANCE);
 
         UpnpRouteServices.INSTANCE.start(this);
         preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener);

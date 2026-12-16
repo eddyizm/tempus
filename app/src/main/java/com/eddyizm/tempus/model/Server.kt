@@ -41,4 +41,13 @@ data class Server(
 
     @ColumnInfo(name = "custom_headers")
     val customHeaders: String? = null,
+
+    @ColumnInfo(name = "basic_auth", defaultValue = "false")
+    val isBasicAuth: Boolean = false,
+
+    @ColumnInfo(name = "proxy_username")
+    val proxyUsername: String? = null,
+
+    @ColumnInfo(name = "proxy_password")
+    val proxyPassword: String? = null,
 ) : Parcelable

@@ -27,6 +27,8 @@ class LoginServerFragmentTest {
         val originalAddress = Preferences.getServer()
         val originalHeaders = Preferences.getCustomHeaders()
         val originalCertificate = Preferences.getClientCert()
+        val originalBasicAuth = Preferences.isBasicAuth()
+        val originalProxyUsername = Preferences.getProxyUsername()
         try {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             instrumentation.runOnMainSync {
@@ -35,6 +37,8 @@ class LoginServerFragmentTest {
                 Preferences.setInUseServerAddress(null)
                 Preferences.setCustomHeaders("X-Demo: secret")
                 Preferences.setClientCert("demo-certificate")
+                Preferences.setBasicAuth(true)
+                Preferences.setProxyUsername("proxy")
             }
             val intent = Intent(instrumentation.targetContext, LoginActivity::class.java)
                 .putExtra("HIDE_TAB_LAYOUT", true)
@@ -66,12 +70,23 @@ class LoginServerFragmentTest {
                     assertEquals(View.VISIBLE, binding.serverHeadersSwitch.visibility)
                     assertEquals(View.VISIBLE, binding.serverCertSwitch.visibility)
                     assertFalse(binding.serverCertSwitch.isEnabled)
+                    assertEquals(View.GONE, binding.serverBasicAuthSwitch.visibility)
+                    assertEquals(View.GONE, binding.serverBasicAuthFieldContainer.visibility)
+                    assertEquals(View.VISIBLE, binding.serverBasicAuthInformation.visibility)
+                    assertEquals(View.VISIBLE, binding.serverProxyLoginInformation.visibility)
+                    assertEquals(View.VISIBLE, binding.serverProxyUserInformationContainer.visibility)
+                    assertEquals("proxy", binding.serverProxyUserInformation.text.toString())
+                    assertFalse(binding.serverProxyUserInformation.isFocusable)
                     Preferences.setCustomHeaders(null)
                     Preferences.setClientCert("")
+                    Preferences.setBasicAuth(false)
                 }
                 scenario.onActivity { activity ->
                     assertEquals(View.GONE, activity.findViewById<View>(R.id.server_headers_switch).visibility)
                     assertEquals(View.GONE, activity.findViewById<View>(R.id.server_cert_switch).visibility)
+                    assertEquals(View.GONE, activity.findViewById<View>(R.id.server_basic_auth_information).visibility)
+                    assertEquals(View.GONE, activity.findViewById<View>(R.id.server_proxy_login_information).visibility)
+                    assertEquals(View.GONE, activity.findViewById<View>(R.id.server_proxy_user_information_container).visibility)
                 }
             }
         } finally {
@@ -81,6 +96,8 @@ class LoginServerFragmentTest {
                 Preferences.setInUseServerAddress(originalSelection)
                 Preferences.setCustomHeaders(originalHeaders)
                 Preferences.setClientCert(originalCertificate)
+                Preferences.setBasicAuth(originalBasicAuth)
+                Preferences.setProxyUsername(originalProxyUsername)
             }
         }
     }
