@@ -523,6 +523,37 @@ open class BaseSessionCallback(
     }
 
     // ─────────────────────────────────────────────────────────────
+    // Playback resumption: a Play from a headset, the car or the system's media controls
+    // while the queue is empty, mostly after Android stopped the app (MediaButtonReceiver).
+    // ─────────────────────────────────────────────────────────────
+
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        // Off the main thread, since loading the saved queue waits for the server and looks up every song.
+        Thread {
+            try {
+                val stored = service.loadStoredQueue()
+                if (stored == null) {
+                    future.setException(IllegalStateException("No saved queue to resume"))
+                } else {
+                    future.set(
+                        MediaSession.MediaItemsWithStartPosition(
+                            stored.items, stored.startIndex, stored.startPositionMs
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                future.setException(e)
+            }
+        }.start()
+        return future
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // onAddMediaItems — basic version (without AA)
     // should be override in MediaLibrarySessionCallback for full Tempus release
     // ─────────────────────────────────────────────────────────────
