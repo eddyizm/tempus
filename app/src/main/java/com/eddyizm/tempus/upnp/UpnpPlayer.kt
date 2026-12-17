@@ -293,6 +293,18 @@ class UpnpPlayer(
         else Futures.immediateVoidFuture()
     }
 
+    fun refreshStreamUrls() {
+        if (playlist.isEmpty()) return
+        val current = currentEntry()
+        val heldUid = current?.uid?.takeIf { rendererUrl != null && rendererUrl == handoverUrlOf(current) }
+        editQueue { queue ->
+            queue.replaceAll { entry ->
+                val url = streamUrl(entry.item)
+                if (entry.uid == heldUid || url == entry.url) entry else Entry(entry.uid, entry.item, url)
+            }
+        }
+    }
+
     private fun editQueue(edit: (MutableList<Entry>) -> Unit): ListenableFuture<*> {
         val playingUid = currentEntry()?.uid
         val nextUrlBefore = configuredUrlOf(nextEntry())

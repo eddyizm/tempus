@@ -31,7 +31,7 @@ object Preferences {
     private const val OPEN_SUBSONIC = "open_subsonic"
     private const val OPEN_SUBSONIC_EXTENSIONS = "open_subsonic_extensions"
     private const val LOCAL_ADDRESS = "local_address"
-    private const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
+    const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
     private const val NEXT_SERVER_SWITCH = "next_server_switch"
     private const val PLAYBACK_SPEED = "playback_speed"
     private const val PLAYBACK_SPEED_PITCH = "playback_speed_pitch"
