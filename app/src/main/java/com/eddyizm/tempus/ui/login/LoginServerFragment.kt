@@ -95,7 +95,7 @@ class LoginServerFragment : Fragment() {
 
         val defaultServer = Server(
             serverId = "Unselected",
-            serverName = "Add new server",
+            serverName = getString(R.string.la_server_dropdown_add_new),
             username = "",
             password = "",
             address = "",

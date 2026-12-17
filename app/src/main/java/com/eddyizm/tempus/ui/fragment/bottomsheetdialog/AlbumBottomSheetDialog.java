@@ -226,7 +226,7 @@ public class AlbumBottomSheetDialog extends BottomSheetDialogFragment implements
                     List<Download> downloads = currentAlbumTracks.stream().map(Download::new).collect(Collectors.toList());
                     DownloadUtil.getDownloadTracker(requireContext()).remove(currentAlbumMediaItems, downloads);
                 } else {
-                    currentAlbumTracks.forEach(ExternalAudioReader::delete);
+                    ExternalAudioReader.deleteAll(currentAlbumTracks);
                 }
                 dismissBottomSheet();
             });

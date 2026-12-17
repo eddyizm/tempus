@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
@@ -14,6 +15,7 @@ import androidx.documentfile.provider.DocumentFile;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.model.DownloadStack;
 import com.eddyizm.tempus.repository.DownloadRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.util.ExternalAudioReader;
 import com.eddyizm.tempus.util.Preferences;
@@ -21,6 +23,7 @@ import com.eddyizm.tempus.util.Preferences;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import androidx.media3.common.util.UnstableApi;
 
 public class DownloadViewModel extends AndroidViewModel {
     private static final String TAG = "DownloadViewModel";
@@ -70,6 +73,7 @@ public class DownloadViewModel extends AndroidViewModel {
         viewStack.setValue(stack);
     }
 
+    @OptIn(markerClass = UnstableApi.class)
     public void refreshExternalDownloads() {
         new Thread(() -> {
             String directoryUri = Preferences.getDownloadDirectoryUri();
@@ -117,6 +121,7 @@ public class DownloadViewModel extends AndroidViewModel {
                 }
 
                 downloadRepository.delete(ids);
+                DownloaderManager.removeCoverArtPinsForDownloads(getApplication(), toRemove);
                 ExternalAudioReader.refreshCache();
                 refreshResult.postValue(ids.size());
             } else {

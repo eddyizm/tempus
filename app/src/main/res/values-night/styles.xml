@@ -76,7 +76,6 @@
 
     <style name="ThemeOverlay.App.BottomSheetDialog.Amoled" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <!-- This breaks Material3 default elevation -->
-        <item name="backgroundTint">@color/md_theme_amoled_surface_override</item>
         <item name="elevationOverlayColor">@color/md_theme_amoled_surface_override</item>
         <item name="elevation">0dp</item>
         <item name="android:elevation">0dp</item>
