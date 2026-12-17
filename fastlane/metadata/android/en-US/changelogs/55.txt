@@ -1,0 +1,11 @@
+feat: 
+* artist sub on dir listing song
+* all songs section on library
+fix: 
+* load cover art when the server URL uses a capitalised scheme
+* starred tracks and top songs disappearing from Home
+* keep settings sections open and stop them flashing
+* let the radio dialog scroll in landscape
+* Make the track menu heart visible in dark mode
+* resume a broken stream where it stopped
+* Cast loads tracks with a real MIME type and streams downloaded tracks from the server

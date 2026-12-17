@@ -74,6 +74,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.navigation.NavigationView;
 import com.google.common.util.concurrent.MoreExecutors;
 
+import java.util.Collections;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
@@ -166,7 +167,6 @@ public class MainActivity extends BaseActivity {
         setupLoginRedirection(savedInstanceState != null);
         toggleNavigationDrawerLockOnOrientationChange();
         checkConnectionType();
-        getOpenSubsonicExtensions();
         checkTempusUpdate();
 
         DownloadRepair.repairIfNeeded(this);
@@ -527,6 +527,7 @@ public class MainActivity extends BaseActivity {
     }
 
     public void goFromLogin() {
+        getOpenSubsonicExtensions();
         setBottomSheetInPeek(mainViewModel.isQueueLoaded());
         new PlaylistRepository().syncKeptPlaylists(getApplicationContext());
         goToHome();
@@ -576,6 +577,7 @@ public class MainActivity extends BaseActivity {
 
         // TODO Enter all settings to be reset
         Preferences.setOpenSubsonic(false);
+        Preferences.setOpenSubsonicExtensions(Collections.emptyList());
         Preferences.setPlaybackSpeed(1.0f);
         Preferences.setSkipSilenceMode(false);
         Preferences.setDataSavingMode(false);
@@ -719,8 +721,9 @@ public class MainActivity extends BaseActivity {
 
     private void getOpenSubsonicExtensions() {
         if (Preferences.getToken() != null || Preferences.getPassword() != null) {
+            String serverId = Preferences.getServerId();
             mainViewModel.getOpenSubsonicExtensions().observe(this, openSubsonicExtensions -> {
-                if (openSubsonicExtensions != null) {
+                if (openSubsonicExtensions != null && Objects.equals(serverId, Preferences.getServerId())) {
                     Preferences.setOpenSubsonicExtensions(openSubsonicExtensions);
                 }
             });

@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.34.0](https://github.com/eddyizm/tempus/releases/tag/v4.34.0) (2026-12-09)
+## What's Changed
+* fix: mTLS certificate window does not appear by @tvillega in https://github.com/eddyizm/tempus/pull/1338
+* chore(i18n): Update Japanese translation by @kou029w in https://github.com/eddyizm/tempus/pull/1368
+* Pr 1323 by @tvillega in https://github.com/eddyizm/tempus/pull/1371
+* fix: starred tracks and top songs disappearing from Home by @sewnie in https://github.com/eddyizm/tempus/pull/1289
+* docs: add code style guidelines to CONTRIBUTING by @herrerad85 in https://github.com/eddyizm/tempus/pull/1385
+* fix: keep settings sections open and stop them flashing by @sewnie in https://github.com/eddyizm/tempus/pull/1286
+* fix: widget rebuilds its whole view every second while playing by @herrerad85 in https://github.com/eddyizm/tempus/pull/1354
+* fix #1380: retry a UPnP renderer with the address behind a name by @RubenAgudo in https://github.com/eddyizm/tempus/pull/1383
+* feat: artist sub on dir listing song by @tvillega in https://github.com/eddyizm/tempus/pull/1372
+* feat: all songs section on library by @tvillega in https://github.com/eddyizm/tempus/pull/1374
+* chore(i18n): Update Polish translation by @skajmer in https://github.com/eddyizm/tempus/pull/1375
+* fix: let the radio dialog scroll in landscape by @pLum0 in https://github.com/eddyizm/tempus/pull/1332
+* fix: Make the track menu heart visible in dark mode by @mvanhorn in https://github.com/eddyizm/tempus/pull/1363
+* fix: crash reopening a page after the server address switches by @herrerad85 in https://github.com/eddyizm/tempus/pull/1379
+* fix: resume a broken stream where it stopped instead of from the start by @fabxyz in https://github.com/eddyizm/tempus/pull/1392
+* fix: queue sync fails behind nginx on a long queue by @herrerad85 in https://github.com/eddyizm/tempus/pull/1395
+* fix: Cast loads tracks with a real MIME type and streams downloaded tracks from the server by @karan in https://github.com/eddyizm/tempus/pull/1275
+
+## New Contributors
+* @RubenAgudo made their first contribution in https://github.com/eddyizm/tempus/pull/1383
+* @fabxyz made their first contribution in https://github.com/eddyizm/tempus/pull/1392
+
+**Full Changelog**: https://github.com/eddyizm/tempus/compare/v4.33.0...v4.34.0
+
 ## [4.33.0](https://github.com/eddyizm/tempus/releases/tag/v4.33.0) (2026-11-26)
 ## What's Changed
 * refactor: build the launcher shortcuts in one place by @pLum0 in https://github.com/eddyizm/tempus/pull/1328
