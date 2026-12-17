@@ -12,6 +12,7 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.media3.common.util.UnstableApi;
 import androidx.navigation.fragment.NavHostFragment;
 
@@ -152,12 +153,15 @@ public class PlaylistRowBottomSheetDialog extends BottomSheetDialogFragment {
                     // The sheet is dismissed at the confirmation, so the request's result is
                     // reported on the application context.
                     Context appContext = requireContext().getApplicationContext();
+                    FragmentManager activityFragmentManager = requireActivity().getSupportFragmentManager();
 
                     dismiss();
 
                     playlistRepository.deletePlaylist(playlist.getId(), new PlaylistRepository.PlaylistActionCallback() {
                         @Override
                         public void onSuccess() {
+                            PlaylistEditorDialog.sendDeletedResult(activityFragmentManager, playlist.getId());
+
                             Toast.makeText(appContext, R.string.playlist_editor_dialog_action_delete_success, Toast.LENGTH_SHORT).show();
                         }
 

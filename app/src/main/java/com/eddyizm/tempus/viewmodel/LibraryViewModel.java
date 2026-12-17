@@ -24,6 +24,7 @@ import com.eddyizm.tempus.util.Preferences;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 public class LibraryViewModel extends AndroidViewModel {
     private static final String TAG = "LibraryViewModel";
@@ -138,6 +139,13 @@ public class LibraryViewModel extends AndroidViewModel {
         }
 
         return playlistSample;
+    }
+
+    public void removeFromPlaylistSample(String playlistId) {
+        List<Playlist> playlists = playlistSample.getValue();
+        if (playlists == null || playlistId == null) return;
+
+        playlistSample.setValue(playlists.stream().filter(playlist -> !playlistId.equals(playlist.getId())).collect(Collectors.toList()));
     }
 
     public void refreshAlbumSample(LifecycleOwner owner) {
