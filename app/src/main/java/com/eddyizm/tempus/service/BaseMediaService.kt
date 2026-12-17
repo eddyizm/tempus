@@ -893,7 +893,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     // The UPnP switch is read at start and on every change, so turning it off takes effect without a restart.
     private val upnpSwitchListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == Preferences.UPNP_ENABLED) applyUpnpSwitch()
+        when (key) {
+            Preferences.UPNP_ENABLED -> applyUpnpSwitch()
+            Preferences.IN_USE_SERVER_ADDRESS -> widgetUpdateHandler.post {
+                if (Preferences.isInUseServerAddressLocal()) upnpPlayer?.refreshStreamUrls()
+            }
+        }
     }
 
     private fun applyUpnpSwitch() {
