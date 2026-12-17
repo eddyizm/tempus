@@ -20,6 +20,7 @@ private const val PERMISSIONS_IDX: Int = 1
 private const val BACKUPS_IDX: Int = 2
 private const val THEMES_IDX: Int = 3
 private const val SERVERS_IDX: Int = 4
+private const val SERVERS_READONLY_IDX: Int = 5
 
 
 class LoginActivity : AppCompatActivity() {
@@ -47,6 +48,11 @@ class LoginActivity : AppCompatActivity() {
         hideTopAppBar    = intent.getBooleanExtra("HIDE_TOPAPPBAR_LAYOUT", true)
 
         selectedFragment = intent.getIntExtra("SELECT_FRAGMENT", GREETER_FRAGMENT)
+        if (selectedFragment == SERVERS_READONLY_FRAGMENT) {
+            hideTabLayout = true
+            hideTopAppBar = false
+            binding.topAppBar.title = getString(R.string.la_server_information_title)
+        }
     }
 
     private fun initEdgeToEdge() {
@@ -63,18 +69,21 @@ class LoginActivity : AppCompatActivity() {
             return
         }
         binding.topAppBar.setOnClickListener { finish() }
+        binding.topAppBar.setNavigationOnClickListener { finish() }
     }
 
     private fun initTabLayout() {
 
         binding.viewPager.adapter = ViewPagerAdapter(this)
-        binding.viewPager.setCurrentItem(selectedFragment, false)
+        val readOnly = selectedFragment == SERVERS_READONLY_FRAGMENT
+        binding.viewPager.setCurrentItem(if (readOnly) 0 else selectedFragment, false)
 
         if (hideTabLayout) {
             binding.tabLayout.visibility = View.GONE
             binding.viewPager.isUserInputEnabled = false
         }
 
+        if (readOnly) return
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (position) {
                 GREETER_FRAGMENT     -> getString(R.string.la_tab_greeter)
@@ -88,11 +97,15 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private inner class ViewPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
-        override fun getItemCount(): Int = 5
+        override fun getItemCount(): Int = if (selectedFragment == SERVERS_READONLY_FRAGMENT) 1 else 5
 
         @OptIn(UnstableApi::class)
         override fun createFragment(position: Int): Fragment {
-            return when (position) {
+            return when (if (selectedFragment == SERVERS_READONLY_FRAGMENT) SERVERS_READONLY_FRAGMENT else position) {
+                SERVERS_READONLY_FRAGMENT -> LoginServerFragment.newInstance(
+                    singlePageMode = true,
+                    readOnly = true
+                )
                 GREETER_FRAGMENT -> {
                     binding.topAppBar.title = getString(R.string.la_appbar_greeter_title)
                     LoginGreeterFragment.newInstance(
@@ -136,5 +149,6 @@ class LoginActivity : AppCompatActivity() {
         const val BACKUPS_FRAGMENT: Int = BACKUPS_IDX
         const val THEMES_FRAGMENT: Int = THEMES_IDX
         const val SERVERS_FRAGMENT: Int = SERVERS_IDX
+        const val SERVERS_READONLY_FRAGMENT: Int = SERVERS_READONLY_IDX
     }
 }

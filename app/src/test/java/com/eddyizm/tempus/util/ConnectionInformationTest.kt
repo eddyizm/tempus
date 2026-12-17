@@ -1,10 +1,9 @@
-package com.eddyizm.tempus.ui.login
+package com.eddyizm.tempus.util
 
 import android.content.SharedPreferences
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.model.Server
-import com.eddyizm.tempus.ui.login.ConnectionInformation.LocalAddressStatus
-import com.eddyizm.tempus.util.Preferences
+import com.eddyizm.tempus.util.ConnectionInformation.LocalAddressStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -23,12 +22,12 @@ class ConnectionInformationTest {
         assertEquals(ConnectionInformation.AddressType.LOCAL, type(publicUrl, local, local))
         assertEquals(ConnectionInformation.AddressType.PUBLIC, type(publicUrl, "", publicUrl))
         assertEquals(ConnectionInformation.AddressType.PUBLIC, type(publicUrl, publicUrl, publicUrl))
-        assertEquals(ConnectionInformation.AddressType.UNKNOWN, type(publicUrl, local, "http://192.168.1.1:4534/music"))
-        assertEquals(ConnectionInformation.AddressType.UNKNOWN, type(publicUrl, local, "http://192.168.1.1:4533/other"))
-        assertEquals(ConnectionInformation.AddressType.UNAVAILABLE, type(null, null, null))
-        assertEquals(ConnectionInformation.AddressType.UNAVAILABLE, type(publicUrl, local, " "))
-        assertEquals(ConnectionInformation.AddressType.UNAVAILABLE, type(publicUrl, local, "invalid?token=secret"))
-        assertEquals(ConnectionInformation.AddressType.UNKNOWN, type(null, null, publicUrl))
+        assertNull(type(publicUrl, local, "http://192.168.1.1:4534/music"))
+        assertNull(type(publicUrl, local, "http://192.168.1.1:4533/other"))
+        assertNull(type(null, null, null))
+        assertNull(type(publicUrl, local, " "))
+        assertNull(type(publicUrl, local, "invalid?token=secret"))
+        assertNull(type(null, null, publicUrl))
     }
 
     @Test
@@ -66,7 +65,7 @@ class ConnectionInformationTest {
     }
 
     @Test
-    fun keepsThePublicFallbackForRequestsWithoutShowingItAsAStoredSelection() {
+    fun marksThePublicAddressWhenNoSelectionIsStored() {
         val publicUrl = "https://example.test/music"
         val selected = "http://192.0.2.1:4533/music"
         val preferences = mock<SharedPreferences>()
@@ -76,9 +75,9 @@ class ConnectionInformationTest {
         whenever(app.preferences).thenReturn(preferences)
         mockStatic(App::class.java).use { apps ->
             apps.`when`<App> { App.getInstance() }.thenReturn(app)
-            assertNull(Preferences.getLastSelectedServerAddress())
+            assertEquals(ConnectionInformation.AddressType.PUBLIC,
+                ConnectionInformation.addressType(publicUrl, selected, Preferences.getInUseServerAddress()))
             assertEquals(publicUrl, Preferences.getInUseServerAddress())
-            assertEquals(selected, Preferences.getLastSelectedServerAddress())
             assertEquals(selected, Preferences.getInUseServerAddress())
         }
     }

@@ -218,7 +218,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionPermission();
         actionBackup();
         actionTheme();
-        actionConnectionInformation();
+        actionServerInformation();
         actionLogout();
         actionScan();
         actionSyncStarredAlbums();
@@ -766,10 +766,11 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
             return true;
         });
     }
-    private void actionConnectionInformation() {
-        findPreference("connection_information").setOnPreferenceClickListener(preference -> {
-            NavHostFragment.findNavController(this)
-                    .navigate(R.id.action_settingsFragment_to_connectionInformationFragment);
+    private void actionServerInformation() {
+        findPreference("server_information").setOnPreferenceClickListener(preference -> {
+            Intent intent = new Intent(requireActivity(), LoginActivity.class);
+            intent.putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_READONLY_FRAGMENT);
+            startActivity(intent);
             return true;
         });
     }

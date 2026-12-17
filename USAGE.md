@@ -420,9 +420,9 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
-### Connection information
+### Server information
 
-Open **Settings → General → Connection information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The last selected address reflects Tempus’s stored selection. An older session may have no selection recorded. The information is available offline, and the back arrow returns to Settings.
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
 
 ### Finding a setting
 

@@ -1,10 +1,10 @@
-package com.eddyizm.tempus.ui.login
+package com.eddyizm.tempus.util
 
 import com.eddyizm.tempus.model.Server
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal object ConnectionInformation {
-    enum class AddressType { PUBLIC, LOCAL, UNKNOWN, UNAVAILABLE }
+    enum class AddressType { PUBLIC, LOCAL }
     enum class LocalAddressStatus { CONFIGURED, NOT_CONFIGURED, UNKNOWN }
 
     fun activeServer(servers: List<Server>?, serverId: String?): Server? =
@@ -12,11 +12,11 @@ internal object ConnectionInformation {
             servers?.firstOrNull { it.serverId == id }
         }
 
-    fun addressType(publicUrl: String?, local: String?, selected: String?): AddressType {
-        val current = normalized(selected) ?: return AddressType.UNAVAILABLE
+    fun addressType(publicUrl: String?, local: String?, selected: String?): AddressType? {
+        val current = normalized(selected) ?: return null
         if (current == normalized(publicUrl)) return AddressType.PUBLIC
         if (current == normalized(local)) return AddressType.LOCAL
-        return AddressType.UNKNOWN
+        return null
     }
 
     fun localAddressStatus(publicUrl: String?, local: String?, server: Server?): LocalAddressStatus {

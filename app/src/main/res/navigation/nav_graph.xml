@@ -143,21 +143,8 @@
         android:label="SettingsFragment"
         tools:layout="@layout/fragment_settings">
         <action
-            android:id="@+id/action_settingsFragment_to_connectionInformationFragment"
-            app:destination="@id/connectionInformationFragment" />
-        <action
             android:id="@+id/action_settingsFragment_to_equalizerFragment"
             app:destination="@id/equalizerFragment" />
-    </fragment>
-    <fragment
-        android:id="@+id/connectionInformationFragment"
-        android:name="com.eddyizm.tempus.ui.login.LoginServerFragment"
-        android:label="@string/settings_connection_information_title"
-        tools:layout="@layout/fragment_login_server">
-        <argument
-            android:name="read_only"
-            app:argType="boolean"
-            android:defaultValue="true" />
     </fragment>
     <fragment
         android:id="@+id/searchFragment"
