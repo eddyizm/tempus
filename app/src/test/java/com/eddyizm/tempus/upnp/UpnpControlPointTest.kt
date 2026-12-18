@@ -280,6 +280,34 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aDoubleEscapedTrackUriFromPositionInfoIsMatchedToTheUrlHandedOver() {
+        // upmpdcli 1.9.5 (moOde): the TrackURI it holds has a literal "&amp;", escaped again on the wire.
+        val location = "http://192.0.2.10:1549/"
+        val handedOver = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&t=token&id=abc"
+        val reply = """
+            <?xml version="1.0"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:03:24</TrackDuration>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;amp;s=salt&amp;amp;t=token&amp;amp;id=abc</TrackURI>
+                  <RelTime>0:00:05</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+        val device = UpnpDevice.parseDescription(relativeDescription, location).single()
+        val controlPoint = UpnpControlPoint(clientAnswering(mapOf("${location}AVTransport/control.xml" to reply)))
+
+        val reported = controlPoint.positionInfo(device).getValue("TrackURI")
+
+        // positionInfo passes the renderer's value on as parsed, and the player reads it as ours.
+        assertEquals(handedOver.replace("&", "&amp;"), reported)
+        assertEquals(handedOver, UpnpControlPoint.ourSpellingOf(reported, setOf(handedOver)))
+    }
+
+    @Test
     fun aTrackUriEscapedOnceTooManyIsReadAsTheUrlHandedOver() {
         val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
         val reported = "http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;id=abc"
