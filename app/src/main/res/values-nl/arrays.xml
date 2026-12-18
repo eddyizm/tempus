@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="theme_list_titles">
+        <item>Licht</item>
+        <item>Donker</item>
+        <item>Systeemstandaard</item>
+    </string-array>
+
+    <string-array name="dark_theme_style_titles">
+        <item>Standaard</item>
+        <item>AMOLED (Zuiver zwart)</item>
+    </string-array>
+
+    <string-array name="pref_cache_size_titles">
+        <item>Hoog</item>
+        <item>Gemiddeld</item>
+        <item>Laag</item>
+        <item>Extra hoog (1 GiB)</item>
+    </string-array>
+
+    <string-array name="pref_image_size_titles">
+        <item>Hoog</item>
+        <item>Gemiddeld</item>
+        <item>Laag</item>
+    </string-array>
+
+    <string-array name="streaming_cache_size_titles">
+        <item>Uitgeschakeld</item>
+        <item>128 MiB</item>
+        <item>256 MiB</item>
+        <item>512 MiB</item>
+        <item>1024 MiB</item>
+        <item>2048 MiB</item>
+        <item>4096 MiB</item>
+    </string-array>
+
+    <string-array name="max_bitrate_wifi_list_titles">
+        <item>Origineel</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+
+    <string-array name="max_bitrate_mobile_list_titles">
+        <item>Origineel</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+
+    <string-array name="max_bitrate_download_list_titles">
+        <item>Origineel</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+
+    <string-array name="audio_transcode_format_wifi_list_titles">
+        <item>Direct afspelen</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+
+    <string-array name="audio_transcode_format_mobile_list_titles">
+        <item>Direct afspelen</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+
+    <string-array name="audio_transcode_format_download_list_titles">
+        <item>Direct downloaden</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+
+    <string-array name="rounded_corner_size_titles">
+        <item>Groot</item>
+        <item>Gemiddeld</item>
+        <item>Klein</item>
+    </string-array>
+
+    <string-array name="replay_gain_titles">
+        <item>Uitgeschakeld</item>
+        <item>Nummer</item>
+        <item>Album</item>
+        <item>Automatisch</item>
+    </string-array>
+
+    <string-array name="transcoded_download_option_list_titles">
+        <item>Niet transcoderen</item>
+        <item>Serverinstellingen</item>
+        <item>Transcodeerformaat voor wifi</item>
+        <item>Transcodeerformaat voor mobiele data</item>
+    </string-array>
+
+    <string-array name="song_preload_buffer_titles">
+        <item>5 seconden</item>
+        <item>30 seconden</item>
+        <item>1 minuut</item>
+        <item>3 minuten</item>
+        <item>5 minuten</item>
+    </string-array>
+
+    <string-array name="precache_tracks_titles">
+        <item>Uitgeschakeld</item>
+        <item>Volgend nummer</item>
+        <item>Volgende 2 nummers</item>
+        <item>Volgende 3 nummers</item>
+        <item>Volgende 5 nummers</item>
+    </string-array>
+
+    <string-array name="skip_min_star_rating_titles">
+        <item>Minimaal 0 sterren</item>
+        <item>Minimaal 1 ster</item>
+        <item>Minimaal 2 sterren</item>
+        <item>Minimaal 3 sterren</item>
+        <item>Minimaal 4 sterren</item>
+    </string-array>
+
+    <string-array name="tile_size_titles">
+        <item>Zeer klein</item>
+        <item>Klein</item>
+        <item>Middelgroot</item>
+        <item>Groot</item>
+        <item>Standaard</item>
+    </string-array>
+
+    <string-array name="selected_equalizer_entries">
+        <item>Standaard</item>
+        <item>Ingebouwd</item>
+        <item>Extern</item>
+        <item>Parametrisch (AutoEq)</item>
+    </string-array>
+
+    <string-array name="aa_tab_titles">
+        <item>Niet weergeven</item>
+        <item>Start</item>
+        <item>Recent</item>
+        <item>Albums</item>
+        <item>Artiesten</item>
+        <item>Afspeellijsten</item>
+        <item>Podcast</item>
+        <item>Radio</item>
+        <item>Map</item>
+        <item>Meest afgespeelde albums</item>
+        <item>Toegevoegde albums</item>
+        <item>Voor jou</item>
+        <item>Favorieten</item>
+        <item>Nummers</item>
+        <item>Genres</item>
+    </string-array>
+
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Favoriete artiesten</item>
+        <item>Favoriete albums</item>
+        <item>Favoriete nummers</item>
+    </string-array>
+
+    <string-array name="custom_commands_titles">
+        <item>Hart</item>
+        <item>Herhalen</item>
+        <item>Willekeurig afspelen</item>
+        <item>Directe mix</item>
+    </string-array>
+</resources>

@@ -426,7 +426,7 @@ Tap the search icon at the top of Settings and type part of a setting's name or 
 
 ### Language
 
-Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Select **System language** to follow your device language.
+Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Dutch is available as **Dutch** (or **Nederlands**, depending on the current language). Select **System language** to follow your device language.
 
 ### Appearance
 
