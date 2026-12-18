@@ -190,6 +190,7 @@ public class DownloaderService extends androidx.media3.exoplayer.offline.Downloa
                     completedCount.incrementAndGet();
                     DownloaderService.batchCompletedCount = completedCount.get();
                     DownloaderManager.updateRequestDownload(download);
+                    DownloaderManager.cacheCompletedCoverArt(context, download.request.id);
                     break;
 
                 case Download.STATE_FAILED:

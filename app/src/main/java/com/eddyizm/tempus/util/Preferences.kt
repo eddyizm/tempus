@@ -31,7 +31,7 @@ object Preferences {
     private const val OPEN_SUBSONIC = "open_subsonic"
     private const val OPEN_SUBSONIC_EXTENSIONS = "open_subsonic_extensions"
     private const val LOCAL_ADDRESS = "local_address"
-    private const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
+    const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
     private const val NEXT_SERVER_SWITCH = "next_server_switch"
     private const val PLAYBACK_SPEED = "playback_speed"
     private const val PLAYBACK_SPEED_PITCH = "playback_speed_pitch"
@@ -62,6 +62,7 @@ object Preferences {
     private const val ALBUM_ARTIST_ATTEMPTS = "album_artist_backfill_attempts"
     private const val ALBUM_ARTIST_ATTEMPTS_VERSION = "album_artist_backfill_attempts_version"
     private const val DATA_SAVING_MODE = "data_saving_mode"
+    private const val EXPERIMENTAL_COVER_ART_CACHE = "experimental_cover_art_cache"
     private const val SERVER_UNREACHABLE = "server_unreachable"
     private const val SYNC_STARRED_ARTISTS_FOR_OFFLINE_USE = "sync_starred_artists_for_offline_use"
     private const val SYNC_STARRED_ALBUMS_FOR_OFFLINE_USE = "sync_starred_albums_for_offline_use"
@@ -701,6 +702,16 @@ object Preferences {
     fun setDataSavingMode(isDataSavingModeEnabled: Boolean) {
         App.getInstance().preferences.edit().putBoolean(DATA_SAVING_MODE, isDataSavingModeEnabled)
                 .apply()
+    }
+
+    @JvmStatic
+    fun isExperimentalCoverArtCacheEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(EXPERIMENTAL_COVER_ART_CACHE, false)
+    }
+
+    @JvmStatic
+    fun setExperimentalCoverArtCacheEnabled(enabled: Boolean) {
+        App.getInstance().preferences.edit().putBoolean(EXPERIMENTAL_COVER_ART_CACHE, enabled).apply()
     }
 
     @JvmStatic
