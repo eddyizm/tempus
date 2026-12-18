@@ -1,0 +1,24 @@
+name: Fork debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'fix/**' ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x ./gradlew
+      - run: ./gradlew testTempusDebugUnitTest --tests 'com.eddyizm.tempus.upnp.*'
+      - run: ./gradlew assembleTempusDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tempus-debug-apk
+          path: app/build/outputs/apk/tempus/debug/*.apk
