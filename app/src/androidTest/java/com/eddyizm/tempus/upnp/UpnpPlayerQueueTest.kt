@@ -435,6 +435,19 @@ class UpnpPlayerQueueTest {
     }
 
     @Test
+    fun aRendererThatReportsNoLengthStillShowsTheServers() {
+        // The Yamaha R-N600A answers 0:00:00 for TrackDuration the whole time.
+        reportedDuration = "00:00:00"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1, 180)), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        assertEquals("the total time was left empty", 180_000L, onMainGet { player.duration })
+    }
+
+    @Test
     fun aRendererThatCannotFetchTheNameIsHandedTheAddressInstead() {
         // A 716, the way the LG C1 answers.
         refuseHandoverOnce = "localhost"

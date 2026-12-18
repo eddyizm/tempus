@@ -17,6 +17,8 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.eddyizm.tempus.BuildConfig;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
+import com.eddyizm.tempus.repository.CoverArtCacheManager;
+import com.eddyizm.tempus.subsonic.utils.CacheUtil;
 import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.util.RadioCoverArtDownloader;
 
@@ -64,36 +66,51 @@ public class AlbumArtContentProvider extends ContentProvider {
                 file = localFile;
             }
         } else {
-            String artworkUrl;
-            if (albumId.startsWith("ir_")) {
-                String encodedUrl = albumId.substring("ir_".length());
-                String decodedUrl;
-                try {
-                    decodedUrl = new String(Base64.decode(encodedUrl, Base64.URL_SAFE | Base64.NO_WRAP));
-                } catch (IllegalArgumentException e) {
-                    throw new FileNotFoundException("Bad cover url");
+            if (!albumId.startsWith("ir_") && Preferences.isExperimentalCoverArtCacheEnabled()) {
+                String serverId = Preferences.getServerId();
+                if (serverId != null) {
+                    file = CoverArtCacheManager.getInstance(context).resolveLocalFile(
+                            serverId,
+                            null,
+                            null,
+                            albumId,
+                            Preferences.getImageSize(),
+                            Preferences.isDataSavingMode() || !CacheUtil.isConnected());
                 }
-                Uri artworkUri = Uri.parse(decodedUrl);
-                String scheme = artworkUri.getScheme();
-                if (scheme == null || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))) {
-                    throw new FileNotFoundException("Only web cover images allowed");
-                }
-                artworkUrl = decodedUrl;
-            } else {
-                artworkUrl = CustomGlideRequest.createUrl(albumId, Preferences.getImageSize());
             }
 
-            try {
-                var fileRequest = Glide.with(context)
-                        .asFile()
-                        .load(artworkUrl)
-                        .diskCacheStrategy(DiskCacheStrategy.DATA);
-                if (Preferences.isDataSavingMode()) {
-                    fileRequest = fileRequest.onlyRetrieveFromCache(true);
+            if (file == null) {
+                Object artworkModel;
+                if (albumId.startsWith("ir_")) {
+                    String encodedUrl = albumId.substring("ir_".length());
+                    String decodedUrl;
+                    try {
+                        decodedUrl = new String(Base64.decode(encodedUrl, Base64.URL_SAFE | Base64.NO_WRAP));
+                    } catch (IllegalArgumentException e) {
+                        throw new FileNotFoundException("Bad cover url");
+                    }
+                    Uri artworkUri = Uri.parse(decodedUrl);
+                    String scheme = artworkUri.getScheme();
+                    if (scheme == null || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))) {
+                        throw new FileNotFoundException("Only web cover images allowed");
+                    }
+                    artworkModel = decodedUrl;
+                } else {
+                    artworkModel = CustomGlideRequest.createModel(albumId, Preferences.getImageSize());
                 }
-                file = fileRequest.submit().get();
-            } catch (Exception e) {
-                throw new FileNotFoundException("Failed to load image for " + uri + ": " + e.getMessage());
+
+                try {
+                    var fileRequest = Glide.with(context)
+                            .asFile()
+                            .load(artworkModel)
+                            .diskCacheStrategy(DiskCacheStrategy.DATA);
+                    if (Preferences.isDataSavingMode()) {
+                        fileRequest = fileRequest.onlyRetrieveFromCache(true);
+                    }
+                    file = fileRequest.submit().get();
+                } catch (Exception e) {
+                    throw new FileNotFoundException("Failed to load image for " + uri + ": " + e.getMessage());
+                }
             }
         }
 

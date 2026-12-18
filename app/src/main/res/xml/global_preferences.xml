@@ -453,6 +453,17 @@
             android:key="delete_download_storage"
             app:title="@string/settings_delete_download_storage_title"
             app:summary="@string/settings_delete_download_storage_summary"/>
+
+        <SwitchPreference
+            android:title="@string/settings_experimental_cover_art_cache_title"
+            android:defaultValue="false"
+            android:summary="@string/settings_experimental_cover_art_cache_summary"
+            android:key="experimental_cover_art_cache" />
+
+        <Preference
+            android:key="clear_cover_art_cache"
+            app:title="@string/settings_clear_cover_art_cache_title"
+            app:summary="@string/settings_clear_cover_art_cache_summary" />
     </com.eddyizm.tempus.util.ClickablePreferenceCategory>
 
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_transcoding">
