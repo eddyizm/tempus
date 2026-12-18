@@ -35,7 +35,6 @@ import com.eddyizm.tempus.subsonic.utils.CacheUtil
 import com.eddyizm.tempus.ui.activity.MainActivity
 import com.eddyizm.tempus.util.ConnectionInformation
 import com.eddyizm.tempus.util.CustomHeaders
-import com.eddyizm.tempus.util.Preferences
 import com.eddyizm.tempus.util.ServerHeaders
 import com.eddyizm.tempus.viewmodel.ServerViewModel
 import com.google.android.material.color.MaterialColors
@@ -127,22 +126,23 @@ class LoginServerFragment : Fragment() {
     }
 
     private fun renderConnectionInformation() = with(binding) {
+        val preferences = App.getInstance().preferences
         val server = ConnectionInformation.activeServer(
-            serverViewModel.allServers.value, Preferences.getServerId()
+            serverViewModel.allServers.value, preferences.getString("server_id", null)
         )
-        val publicUrl = Preferences.getServer()
-        val localUrl = Preferences.getLocalAddress()
+        val publicUrl = preferences.getString("server", null)
+        val localUrl = preferences.getString("local_address", null)
         val unavailable = getString(R.string.la_server_information_unavailable)
         val localStatus = ConnectionInformation.localAddressStatus(publicUrl, localUrl, server)
         val configuredLocalUrl = localUrl.takeIf {
             localStatus == ConnectionInformation.LocalAddressStatus.CONFIGURED
         }
-        val inUse = ConnectionInformation.addressType(
-            publicUrl, configuredLocalUrl, Preferences.getInUseServerAddress()
-        )
+        val selectedUrl = preferences.getString("in_use_server_address", null)
+            ?.takeIf { it.isNotBlank() } ?: publicUrl
+        val inUse = ConnectionInformation.addressType(publicUrl, configuredLocalUrl, selectedUrl)
 
         serverNameField.setText(server?.serverName?.takeIf { it.isNotBlank() } ?: unavailable)
-        serverUserField.setText(Preferences.getUser()?.takeIf { it.isNotBlank() } ?: unavailable)
+        serverUserField.setText(preferences.getString("user", null)?.takeIf { it.isNotBlank() } ?: unavailable)
         serverPublicUrlField.setText(ConnectionInformation.safeUrl(publicUrl) ?: unavailable)
         serverLocalUrlField.setText(when (localStatus) {
             ConnectionInformation.LocalAddressStatus.NOT_CONFIGURED ->
@@ -154,9 +154,9 @@ class LoginServerFragment : Fragment() {
         markAddressInUse(serverPublicUrlFieldContainer, inUse == ConnectionInformation.AddressType.PUBLIC)
         markAddressInUse(serverLocalUrlFieldContainer, inUse == ConnectionInformation.AddressType.LOCAL)
 
-        serverPlaintextPassowrd.isChecked = Preferences.isLowScurity()
-        serverCertSwitch.isChecked = !Preferences.getClientCert().isNullOrBlank()
-        serverHeadersSwitch.isChecked = !Preferences.getCustomHeaders().isNullOrBlank()
+        serverPlaintextPassowrd.isChecked = preferences.getBoolean("low_security", false)
+        serverCertSwitch.isChecked = !preferences.getString("client_cert", null).isNullOrBlank()
+        serverHeadersSwitch.isChecked = !preferences.getString("custom_headers", null).isNullOrBlank()
         serverPlaintextPassowrd.isVisible = serverPlaintextPassowrd.isChecked
         serverCertSwitch.isVisible = serverCertSwitch.isChecked
         serverHeadersSwitch.isVisible = serverHeadersSwitch.isChecked

@@ -10,6 +10,7 @@ import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
 import com.eddyizm.tempus.databinding.FragmentLoginServerBinding
 import com.eddyizm.tempus.util.Preferences
+import com.google.android.material.appbar.MaterialToolbar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,9 +37,15 @@ class LoginServerFragmentTest {
                 Preferences.setClientCert("demo-certificate")
             }
             val intent = Intent(instrumentation.targetContext, LoginActivity::class.java)
-                .putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_READONLY_FRAGMENT)
+                .putExtra("HIDE_TAB_LAYOUT", true)
+                .putExtra("HIDE_TOPAPPBAR_LAYOUT", false)
+                .putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_FRAGMENT)
+                .putExtra("READ_ONLY", true)
             ActivityScenario.launch<LoginActivity>(intent).use { scenario ->
                 scenario.onActivity { activity ->
+                    val toolbar = activity.findViewById<MaterialToolbar>(R.id.topAppBar)
+                    assertEquals(activity.getString(R.string.la_server_information_title), toolbar.title.toString())
+                    assertEquals(View.GONE, activity.findViewById<View>(R.id.tabLayout).visibility)
                     val fragment = activity.supportFragmentManager.fragments
                         .filterIsInstance<LoginServerFragment>().single()
                     val binding = FragmentLoginServerBinding.bind(fragment.requireView())

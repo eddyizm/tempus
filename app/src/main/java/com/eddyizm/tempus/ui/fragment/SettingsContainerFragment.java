@@ -769,7 +769,10 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private void actionServerInformation() {
         findPreference("server_information").setOnPreferenceClickListener(preference -> {
             Intent intent = new Intent(requireActivity(), LoginActivity.class);
-            intent.putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_READONLY_FRAGMENT);
+            intent.putExtra("HIDE_TAB_LAYOUT", true);
+            intent.putExtra("HIDE_TOPAPPBAR_LAYOUT", false);
+            intent.putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_FRAGMENT);
+            intent.putExtra("READ_ONLY", true);
             startActivity(intent);
             return true;
         });
