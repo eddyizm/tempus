@@ -177,6 +177,7 @@ object AutoDownloadPromoter {
             streamUri.getQueryParameter("maxBitRate")
         )
         DownloadRepository().insert(roomDownload)
+        cachePromotedCoverArt(context, child, null)
         Log.i(TAG, "Promoted ${child.id} to Path A; Room insert queued")
     }
 
@@ -282,7 +283,12 @@ object AutoDownloadPromoter {
         }
         MappingUtil.invalidateCachedDownloads()
         ExternalAudioReader.refreshCacheAsync()
+        cachePromotedCoverArt(context, child, targetFile.uri)
         Log.i(TAG, "Promoted ${child.id} to Path B; Room insert queued")
+    }
+
+    internal fun cachePromotedCoverArt(context: Context, child: Child, audioUri: Uri?) {
+        DownloaderManager.cacheCompletedCoverArt(context, child, audioUri)
     }
 
     private fun isActiveServer(serverId: String?, mediaId: String): Boolean {

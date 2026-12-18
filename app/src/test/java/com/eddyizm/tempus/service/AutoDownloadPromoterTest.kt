@@ -71,4 +71,18 @@ class AutoDownloadPromoterTest {
 
         verifyNoInteractions(context)
     }
+
+    @Test
+    fun cachePromotedCoverArt_schedulesCachingWithChildWhenNoLocalAudioUriExists() {
+        val context = mock<Context>()
+        val child = Child("song1")
+
+        mockStatic(DownloaderManager::class.java).use { downloaderManager ->
+            AutoDownloadPromoter.cachePromotedCoverArt(context, child, null)
+
+            downloaderManager.verify {
+                DownloaderManager.cacheCompletedCoverArt(context, child, null)
+            }
+        }
+    }
 }

@@ -276,7 +276,11 @@ public class DownloaderManager {
     }
 
     public static void cacheCompletedExternalCoverArt(Context context, Child track, Uri audioUri) {
-        if (context == null || track == null || TextUtils.isEmpty(track.getId()) || audioUri == null) {
+        cacheCompletedCoverArt(context, track, audioUri);
+    }
+
+    public static void cacheCompletedCoverArt(Context context, Child track, @Nullable Uri audioUri) {
+        if (context == null || track == null || TextUtils.isEmpty(track.getId())) {
             return;
         }
 
