@@ -22,6 +22,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
+import com.eddyizm.tempus.car.CarQueue
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.ResponseStatus
 import com.eddyizm.tempus.util.Constants
@@ -218,6 +219,8 @@ open class BaseSessionCallback(
             .remove(Player.COMMAND_GET_TIMELINE)
             .build()
 
+    val carQueue = CarQueue(mediaNotificationSessionCommands, legacyPlayerCommands)
+
     // ─────────────────────────────────────────────────────────────
     // onConnect
     // ─────────────────────────────────────────────────────────────
@@ -239,9 +242,9 @@ open class BaseSessionCallback(
         controller: MediaSession.ControllerInfo
     ): MediaSession.ConnectionResult {
         val playerCommands =
-            if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
-                || session.isMediaNotificationController(controller)
-            ) {
+            if (session.isMediaNotificationController(controller)) {
+                carQueue.connectNotificationController(session)
+            } else if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
                 legacyPlayerCommands
             } else {
                 MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
