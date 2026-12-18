@@ -181,12 +181,8 @@ open class UpnpControlPoint(
     fun transportInfo(device: UpnpDevice): Map<String, String> =
         soap(requireAvTransport(device), UpnpDevice.AV_TRANSPORT, "GetTransportInfo", listOf("InstanceID" to "0"))
 
-    fun positionInfo(device: UpnpDevice): Map<String, String> {
-        val fields = soap(requireAvTransport(device), UpnpDevice.AV_TRANSPORT, "GetPositionInfo", listOf("InstanceID" to "0"))
-        val uri = fields["TrackURI"] ?: return fields
-        val normalised = decodeOnceMore(uri)
-        return if (normalised == uri) fields else fields + ("TrackURI" to normalised)
-    }
+    fun positionInfo(device: UpnpDevice): Map<String, String> =
+        soap(requireAvTransport(device), UpnpDevice.AV_TRANSPORT, "GetPositionInfo", listOf("InstanceID" to "0"))
 
     fun setVolume(device: UpnpDevice, volume: Int) {
         val control = device.controlUrls[UpnpDevice.RENDERING_CONTROL]
@@ -426,11 +422,10 @@ open class UpnpControlPoint(
             .replace("\"", "&quot;")
 
         /**
-         * upmpdcli (seen on 1.9.5, as shipped by moOde) reports TrackURI XML-escaped one time too many, so
-         * after parsing, its query still reads "&amp;". Compared as-is it never matches the URL handed over:
-         * the player waits out HANDOVER_WAIT_MS, takes the renderer to be on a foreign track and loads ours
-         * again, restarting it every ~10 s. A stream URL never carries a literal entity, so one more decode
-         * is a no-op for renderers that report it correctly. &amp; goes last, so this is exactly one decode.
+         * [value] with one more level of XML entities decoded. upmpdcli (seen on 1.9.5, as shipped by
+         * moOde) reports TrackURI escaped one time too many, so after parsing its query still reads
+         * "&amp;". &amp; goes last, so this is exactly one decode. Callers keep the reported value
+         * whenever it already matches, since a URL may carry entity text of its own.
          */
         @JvmStatic
         fun decodeOnceMore(value: String): String =
@@ -442,5 +437,16 @@ open class UpnpControlPoint(
                 .replace("&apos;", "'")
                 .replace("&#39;", "'")
                 .replace("&amp;", "&")
+
+        /**
+         * [reported] as one of [ours] spells it: decoded once more only when that names one of [ours]
+         * and the reported value does not. Anything else, a foreign URL included, comes back unchanged.
+         */
+        @JvmStatic
+        fun ourSpellingOf(reported: String, ours: Set<String>): String {
+            if (reported in ours) return reported
+            val decoded = decodeOnceMore(reported)
+            return if (decoded in ours) decoded else reported
+        }
     }
 }

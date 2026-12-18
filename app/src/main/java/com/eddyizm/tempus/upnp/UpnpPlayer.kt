@@ -838,6 +838,7 @@ class UpnpPlayer(
             val sentAt = SystemClock.elapsedRealtime()
             val position = controlPoint.positionInfo(device)
             val arrivedAt = SystemClock.elapsedRealtime()
+            val trackUri = ourSpellingOf(position["TrackURI"])
             val transport = controlPoint.transportInfo(device)
             failingSince = 0L
 
@@ -849,7 +850,7 @@ class UpnpPlayer(
                     return
                 }
                 // Following the old track loads ours again, and each load queues another switch on Kodi.
-                stillSwitching(position["TrackURI"]) -> return
+                stillSwitching(trackUri) -> return
             }
 
             // Read before this poll's reading, since the reply that catches a handover describes the next track.
@@ -864,8 +865,8 @@ class UpnpPlayer(
             asMillis(position["RelTime"])?.let { takeReading(it, sentAt, arrivedAt) }
             // A stopped LG C1 still reports its last URL, and following it replayed a finished track.
             if (transport["CurrentTransportState"] !in STOPPED_STATES) {
-                position["TrackURI"]?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
-                if (followRenderer(position["TrackURI"], playedMs, lengthMs, endMs)) return
+                trackUri?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
+                if (followRenderer(trackUri, playedMs, lengthMs, endMs)) return
             }
 
             // TRANSITIONING is also what a renderer answers while failing to fetch, so not started.
@@ -922,6 +923,23 @@ class UpnpPlayer(
             }
         }
         invalidateLater()
+    }
+
+    /**
+     * [reported] as Tempus spells it. upmpdcli 1.9.5 escapes TrackURI once too often, so it never
+     * equals the URL handed over: the player waited out [HANDOVER_WAIT_MS], took the renderer to be
+     * on a foreign track and restarted ours every ~10 s. The decoded form is taken only when it names
+     * a URL this player handed over and the reported one does not, so a correctly reported URL that
+     * carries entity text of its own, such as a station's, is kept as it is.
+     */
+    private fun ourSpellingOf(reported: String?): String? {
+        if (reported.isNullOrBlank() || '&' !in reported) return reported
+        val ours = buildSet {
+            handedOverUrl?.let { add(it) }
+            nextTrackSentFor?.let { add(it) }
+            playlist.forEach { entry -> handoverUrlOf(entry)?.let { add(it) } }
+        }
+        return UpnpControlPoint.ourSpellingOf(reported, ours)
     }
 
     /**
