@@ -2,6 +2,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_general">
         <Preference
+            android:key="server_information"
+            android:title="@string/la_server_information_title"
+            app:persistent="false" />
+
+        <Preference
             android:key="logout"
             android:title="@string/settings_logout_title"/>
 

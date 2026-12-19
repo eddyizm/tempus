@@ -218,6 +218,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionPermission();
         actionBackup();
         actionTheme();
+        actionServerInformation();
         actionLogout();
         actionScan();
         actionSyncStarredAlbums();
@@ -765,6 +766,18 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
             return true;
         });
     }
+    private void actionServerInformation() {
+        findPreference("server_information").setOnPreferenceClickListener(preference -> {
+            Intent intent = new Intent(requireActivity(), LoginActivity.class);
+            intent.putExtra("HIDE_TAB_LAYOUT", true);
+            intent.putExtra("HIDE_TOPAPPBAR_LAYOUT", false);
+            intent.putExtra("SELECT_FRAGMENT", LoginActivity.SERVERS_FRAGMENT);
+            intent.putExtra("READ_ONLY", true);
+            startActivity(intent);
+            return true;
+        });
+    }
+
     private void actionLogout() {
         findPreference("logout").setOnPreferenceClickListener(preference -> {
             activity.quit();
