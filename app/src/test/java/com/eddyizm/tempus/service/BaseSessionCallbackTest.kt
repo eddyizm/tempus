@@ -141,6 +141,16 @@ class BaseSessionCallbackTest {
     }
 
     @Test
+    fun playbackResumption_metadataQueryReturnsSavedQueueWhenPlayerPopulated() {
+        val fixture = RestoreFixture()
+        val future = fixture.request(false)
+        whenever(fixture.player.mediaItemCount).thenReturn(1)
+        fixture.finishLoad()
+        assertEquals(1, future.get().startIndex)
+        verify(fixture.player, never()).setMediaItems(fixture.items, 1, 12345L)
+    }
+
+    @Test
     fun startup_remapsAfterServerChangeAndPreparesOnceWithoutPlaying() {
         val fixture = RestoreFixture()
         fixture.restore.startup(fixture.player)

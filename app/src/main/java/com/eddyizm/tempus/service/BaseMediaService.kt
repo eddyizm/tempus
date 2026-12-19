@@ -1459,8 +1459,15 @@ internal class QueueRestore(
 
     fun resume(player: Player, isForPlayback: Boolean): ListenableFuture<MediaItemsWithStartPosition> {
         val future = request(player)
-        if (isForPlayback) media3WillApply = true
-        return Futures.nonCancellationPropagating(future)
+        val shared = Futures.nonCancellationPropagating(future)
+        if (!isForPlayback) return shared
+        media3WillApply = true
+        // Media3 applies a playback result to the player, so refuse it if something else
+        // filled the queue while it loaded. Metadata-only requests never touch the player.
+        return Futures.transform(shared, { result ->
+            check(player.mediaItemCount == 0) { "Queue restore superseded" }
+            result
+        }, main)
     }
 
     fun cancel() {
@@ -1485,7 +1492,7 @@ internal class QueueRestore(
             Preferences.getInUseServerAddress() to load()
         }, background)
         return Futures.transformAsync(mapped, { (address, result) ->
-            check(!destroyed && player.mediaItemCount == 0) { "Queue restore superseded" }
+            check(!destroyed) { "Queue restore superseded" }
             if (address != Preferences.getInUseServerAddress()) mapQueue(player)
             else Futures.immediateFuture(result)
         }, main)
