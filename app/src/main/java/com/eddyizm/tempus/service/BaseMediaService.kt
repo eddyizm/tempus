@@ -30,6 +30,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.*
 import androidx.media3.session.MediaSession.ControllerInfo
+import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
@@ -42,6 +43,7 @@ import com.eddyizm.tempus.equalizer.DefaultBackend
 import com.eddyizm.tempus.equalizer.ParametricBackend
 import com.eddyizm.tempus.equalizer.ParametricEqAudioProcessor
 import androidx.mediarouter.media.MediaRouter
+import com.eddyizm.tempus.model.Queue
 import com.eddyizm.tempus.repository.QueueRepository
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.NowPlayingEntry
@@ -65,6 +67,7 @@ import com.google.common.util.concurrent.MoreExecutors
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Callable
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -99,9 +102,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private var widgetUpdateScheduled = false
     private var lastWidgetFullUpdateAt = 0L
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
-    // Set in onDestroy. restorePlayerFromQueue maps the saved queue on a background thread and
-    // posts the player calls back to this handler; if the service is destroyed mid map (the app
-    // swiped away during launch), that post must not touch the now released player.
     @Volatile private var serviceDestroyed = false
     private var lastResumeSaveAt = 0L
     private var finishedMediaId: String? = null
@@ -288,57 +288,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }
     }
 
-    fun restorePlayerFromQueue(player: Player) {
-        if (player.mediaItemCount > 0) return
-
-        // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
-        // large saved queue froze the UI on launch (#600).
-        Thread {
-            while (ConnectionUtil.pingsOutstanding()) {
-                if (serviceDestroyed) return@Thread
-                Thread.sleep(25)
-            }
-
-            val addressWhenMapped = Preferences.getInUseServerAddress()
-            val queueRepository = QueueRepository()
-            val storedQueue = queueRepository.media
-            if (storedQueue.isNullOrEmpty()) return@Thread
-
-            val mediaItems = MappingUtil.mapMediaItems(storedQueue)
-            if (mediaItems.isEmpty()) return@Thread
-
-            val lastPlayed = try {
-                queueRepository.lastPlayedMedia
-            } catch (_: Exception) {
-                null
-            }
-
-            var lastIndex = 0
-            var lastPosition = 0L
-
-            if (lastPlayed != null) {
-                val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
-                if (found >= 0) {
-                    lastIndex = found
-                    lastPosition = MediaManager.resumePosition(lastPlayed)
-                }
-            }
-
-            widgetUpdateHandler.post {
-                // onDestroy may have released the player while this queue was still mapping, and
-                // the mediaItemCount check below cannot detect a released player, so bail first.
-                if (serviceDestroyed) return@post
-                if (player.mediaItemCount > 0) return@post
-                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
-                    restorePlayerFromQueue(player)
-                    return@post
-                }
-                player.setMediaItems(mediaItems, lastIndex, lastPosition)
-                player.prepare()
-                updateWidget(player)
-            }
-        }.start()
-    }
+    internal val queueRestore = QueueRestore(
+        main = Executor { widgetUpdateHandler.post(it) },
+        updateWidget = ::updateWidget
+    )
 
     private var lastRadioArtist: String? = null
     private var lastRadioTitle: String? = null
@@ -955,7 +908,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         initializeNetworkListener()
         applyUpnpSwitch()
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
-        restorePlayerFromQueue(mediaLibrarySession.player)
+        queueRestore.startup(mediaLibrarySession.player)
     }
 
     override fun onGetSession(controllerInfo: ControllerInfo): MediaLibrarySession {
@@ -977,6 +930,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         endPlaybackSession(player.currentMediaItem, player.currentPosition, player.playbackParameters.speed)
         QueuePreloader.cancel()
         serviceDestroyed = true
+        queueRestore.cancel()
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
         FavoriteRegistry.onChange = null
@@ -1474,3 +1428,90 @@ private const val WIDGET_COVER_RETRY_MS = 10_000L
 // force-close or stop mid-playback still lands within a few seconds of where you were.
 private const val RESUME_SAVE_INTERVAL_MS = 15000L
 private const val RADIO_HEADER_CHECK_INTERVAL_SECONDS = 30L // Reduced frequency - only fallback when ICY fails
+
+@UnstableApi
+internal class QueueRestore(
+    private val main: Executor,
+    private val updateWidget: (Player) -> Unit,
+    private val background: Executor = Executor { Thread(it).start() },
+    private val load: () -> MediaItemsWithStartPosition = ::loadSavedQueue
+) {
+    private var pending: ListenableFuture<MediaItemsWithStartPosition>? = null
+    private var media3WillApply = false
+    @Volatile private var destroyed = false
+
+    fun startup(player: Player) {
+        if (destroyed || player.mediaItemCount > 0) return
+        val future = request(player)
+        Futures.addCallback(future, object : FutureCallback<MediaItemsWithStartPosition> {
+            override fun onSuccess(result: MediaItemsWithStartPosition) {
+                if (destroyed || media3WillApply || player.mediaItemCount > 0) return
+                player.setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
+                player.prepare()
+                updateWidget(player)
+            }
+
+            override fun onFailure(t: Throwable) {
+                if (!destroyed) Log.d(TAG, "Queue unavailable for startup", t)
+            }
+        }, MoreExecutors.directExecutor())
+    }
+
+    fun resume(player: Player, isForPlayback: Boolean): ListenableFuture<MediaItemsWithStartPosition> {
+        val future = request(player)
+        if (isForPlayback) media3WillApply = true
+        return Futures.nonCancellationPropagating(future)
+    }
+
+    fun cancel() {
+        destroyed = true
+        pending?.cancel(true)
+    }
+
+    private fun request(player: Player): ListenableFuture<MediaItemsWithStartPosition> {
+        if (destroyed) return Futures.immediateCancelledFuture()
+        pending?.takeUnless { it.isDone }?.let { return it }
+        media3WillApply = false
+        val future = mapQueue(player)
+        pending = future
+        future.addListener({ if (pending === future) pending = null }, main)
+        return future
+    }
+
+    private fun mapQueue(player: Player): ListenableFuture<MediaItemsWithStartPosition> {
+        val mapped = Futures.submit(Callable {
+            while (!destroyed && ConnectionUtil.pingsOutstanding()) Thread.sleep(25)
+            check(!destroyed)
+            Preferences.getInUseServerAddress() to load()
+        }, background)
+        return Futures.transformAsync(mapped, { (address, result) ->
+            check(!destroyed && player.mediaItemCount == 0) { "Queue restore superseded" }
+            if (address != Preferences.getInUseServerAddress()) mapQueue(player)
+            else Futures.immediateFuture(result)
+        }, main)
+    }
+}
+
+@UnstableApi
+private fun loadSavedQueue(): MediaItemsWithStartPosition {
+    val repository = QueueRepository()
+    val stored = repository.media
+    check(!stored.isNullOrEmpty()) { "No saved queue" }
+    val items = MappingUtil.mapMediaItems(stored)
+    val lastPlayed = try {
+        repository.lastPlayedMedia
+    } catch (_: Exception) {
+        null
+    }
+    return resumeItems(items, lastPlayed)
+}
+
+@UnstableApi
+internal fun resumeItems(items: List<MediaItem>, lastPlayed: Queue?): MediaItemsWithStartPosition {
+    check(items.isNotEmpty()) { "No playable items in saved queue" }
+    if (lastPlayed != null) {
+        val index = MappingUtil.indexOfMediaId(items, lastPlayed.id)
+        if (index >= 0) return MediaItemsWithStartPosition(items, index, MediaManager.resumePosition(lastPlayed))
+    }
+    return MediaItemsWithStartPosition(items, 0, 0L)
+}
