@@ -858,7 +858,7 @@ class UpnpPlayer(
             val sentAt = SystemClock.elapsedRealtime()
             val position = controlPoint.positionInfo(device)
             val arrivedAt = SystemClock.elapsedRealtime()
-            val trackUri = ourSpellingOf(position["TrackURI"])
+            val trackUri = matchToOwnUrls(position["TrackURI"])
             val transport = controlPoint.transportInfo(device)
             failingSince = 0L
 
@@ -945,21 +945,14 @@ class UpnpPlayer(
         invalidateLater()
     }
 
-    /**
-     * [reported] as Tempus spells it. upmpdcli 1.9.5 escapes TrackURI once too often, so it never
-     * equals the URL handed over: the player waited out [HANDOVER_WAIT_MS], took the renderer to be
-     * on a foreign track and restarted ours every ~10 s. The decoded form is taken only when it names
-     * a URL this player handed over and the reported one does not, so a correctly reported URL that
-     * carries entity text of its own, such as a station's, is kept as it is.
-     */
-    private fun ourSpellingOf(reported: String?): String? {
+    private fun matchToOwnUrls(reported: String?): String? {
         if (reported.isNullOrBlank() || '&' !in reported) return reported
-        val ours = buildSet {
+        val own = buildSet {
             handedOverUrl?.let { add(it) }
             nextTrackSentFor?.let { add(it) }
             playlist.forEach { entry -> handoverUrlOf(entry)?.let { add(it) } }
         }
-        return UpnpControlPoint.ourSpellingOf(reported, ours)
+        return UpnpControlPoint.matchReportedUrl(reported, own)
     }
 
     /**

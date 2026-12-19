@@ -472,14 +472,14 @@ open class UpnpControlPoint(
                 .replace("&amp;", "&")
 
         /**
-         * [reported] as one of [ours] spells it: decoded once more only when that names one of [ours]
-         * and the reported value does not. Anything else, a foreign URL included, comes back unchanged.
+         * The one of [own] that [reported] names, decoded once more only when the reported value
+         * matches none of them. Anything else, a foreign URL included, comes back unchanged.
          */
         @JvmStatic
-        fun ourSpellingOf(reported: String, ours: Set<String>): String {
-            if (reported in ours) return reported
+        fun matchReportedUrl(reported: String, own: Set<String>): String {
+            if (reported in own) return reported
             val decoded = decodeOnceMore(reported)
-            return if (decoded in ours) decoded else reported
+            return if (decoded in own) decoded else reported
         }
     }
 }

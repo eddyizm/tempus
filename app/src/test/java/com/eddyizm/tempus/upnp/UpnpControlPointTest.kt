@@ -304,35 +304,34 @@ class UpnpControlPointTest {
 
         // positionInfo passes the renderer's value on as parsed, and the player reads it as ours.
         assertEquals(handedOver.replace("&", "&amp;"), reported)
-        assertEquals(handedOver, UpnpControlPoint.ourSpellingOf(reported, setOf(handedOver)))
+        assertEquals(handedOver, UpnpControlPoint.matchReportedUrl(reported, setOf(handedOver)))
     }
 
     @Test
     fun aTrackUriEscapedOnceTooManyIsReadAsTheUrlHandedOver() {
         val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
         val reported = "http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;id=abc"
-        assertEquals(ours, UpnpControlPoint.ourSpellingOf(reported, setOf(ours)))
+        assertEquals(ours, UpnpControlPoint.matchReportedUrl(reported, setOf(ours)))
     }
 
     @Test
     fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsKept() {
-        // A station URL may carry "&amp;" literally; reported correctly, it must not be decoded.
         val station = "http://192.0.2.5/rock&amp;roll"
-        assertEquals(station, UpnpControlPoint.ourSpellingOf(station, setOf(station)))
+        assertEquals(station, UpnpControlPoint.matchReportedUrl(station, setOf(station)))
     }
 
     @Test
     fun aForeignUrlIsLeftAsReported() {
         val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
         val foreign = "http://192.0.2.9/other?a=1&amp;b=2"
-        assertEquals(foreign, UpnpControlPoint.ourSpellingOf(foreign, setOf(ours)))
+        assertEquals(foreign, UpnpControlPoint.matchReportedUrl(foreign, setOf(ours)))
     }
 
     @Test
     fun aCorrectlyReportedTrackUriIsLeftAlone() {
         val url = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc%26def"
         assertEquals(url, UpnpControlPoint.decodeOnceMore(url))
-        assertEquals(url, UpnpControlPoint.ourSpellingOf(url, setOf(url)))
+        assertEquals(url, UpnpControlPoint.matchReportedUrl(url, setOf(url)))
     }
 
     @Test

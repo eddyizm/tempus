@@ -437,7 +437,6 @@ class UpnpPlayerQueueTest {
     @Test
     fun aRendererThatEscapesTrackUriOnceTooOftenIsNotHandedOursAgain() {
         // upmpdcli 1.9.5 (moOde) holds TrackURI with a literal "&amp;", so it arrives escaped twice.
-        // Read as-is it never matched, and the track was handed over again every ~10 s (#1415).
         val url = "http://192.0.2.50:4533/rest/stream?u=user&s=salt&id=1"
         reportedTrackUri = url.replace("&", "&amp;")
         onMain {
@@ -455,7 +454,6 @@ class UpnpPlayerQueueTest {
 
     @Test
     fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsNotHandedOursAgain() {
-        // Reported correctly, a URL that carries "&amp;" itself must match without a decode.
         val url = "http://192.0.2.50/rock&amp;roll?id=1"
         reportedTrackUri = url
         onMain {
