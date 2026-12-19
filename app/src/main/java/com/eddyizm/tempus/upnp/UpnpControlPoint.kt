@@ -453,5 +453,33 @@ open class UpnpControlPoint(
             .replace("<", "&lt;")
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
+
+        /**
+         * [value] with one more level of XML entities decoded. upmpdcli (seen on 1.9.5, as shipped by
+         * moOde) reports TrackURI escaped one time too many, so after parsing its query still reads
+         * "&amp;". &amp; goes last, so this is exactly one decode. Callers keep the reported value
+         * whenever it already matches, since a URL may carry entity text of its own.
+         */
+        @JvmStatic
+        fun decodeOnceMore(value: String): String =
+            if ('&' !in value) value
+            else value
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&")
+
+        /**
+         * The one of [own] that [reported] names, decoded once more only when the reported value
+         * matches none of them. Anything else, a foreign URL included, comes back unchanged.
+         */
+        @JvmStatic
+        fun matchReportedUrl(reported: String, own: Set<String>): String {
+            if (reported in own) return reported
+            val decoded = decodeOnceMore(reported)
+            return if (decoded in own) decoded else reported
+        }
     }
 }
