@@ -54,9 +54,11 @@ class BaseSessionCallbackTest {
         val player = mock<Player>()
         val items = ids.map { MediaItem.Builder().setMediaId(it).build() }
         val tasks = ArrayDeque<Runnable>()
+        var resumeFailures = 0
         val restore = QueueRestore(
             main = Executor { it.run() },
             updateWidget = {},
+            onPlaybackResumeFailed = { resumeFailures++ },
             background = Executor { tasks.addLast(it) },
             load = { resumeItems(items, Queue(lastId, playingChanged = 12345L)) }
         )
@@ -114,6 +116,16 @@ class BaseSessionCallbackTest {
         assertThrows(ExecutionException::class.java) { future.get() }
         verify(fixture.player, never()).prepare()
         verify(fixture.player, never()).play()
+        assertEquals(1, fixture.resumeFailures)
+    }
+
+    @Test
+    fun playbackResumption_metadataQueryFailureDoesNotStopService() {
+        val fixture = RestoreFixture(ids = emptyList())
+        val future = fixture.request(false)
+        fixture.finishLoad()
+        assertThrows(ExecutionException::class.java) { future.get() }
+        assertEquals(0, fixture.resumeFailures)
     }
 
     @Test
@@ -138,6 +150,7 @@ class BaseSessionCallbackTest {
         fixture.finishLoad()
         assertThrows(ExecutionException::class.java) { future.get() }
         verify(fixture.player, never()).setMediaItems(fixture.items, 1, 12345L)
+        assertEquals(0, fixture.resumeFailures)
     }
 
     @Test

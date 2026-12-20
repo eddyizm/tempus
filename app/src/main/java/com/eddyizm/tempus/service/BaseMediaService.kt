@@ -1,16 +1,20 @@
 package com.eddyizm.tempus.service
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Binder
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
@@ -34,7 +38,10 @@ import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.eddyizm.tempus.App
+import com.eddyizm.tempus.R
 import com.eddyizm.tempus.equalizer.BuiltinBackend
 import com.eddyizm.tempus.equalizer.EqualizerBackend
 import com.eddyizm.tempus.equalizer.EqualizerManager
@@ -290,8 +297,42 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     internal val queueRestore = QueueRestore(
         main = Executor { widgetUpdateHandler.post(it) },
-        updateWidget = ::updateWidget
+        updateWidget = ::updateWidget,
+        onPlaybackResumeFailed = { abandonResumeStart() }
     )
+
+    // A cold media button press starts this service in the foreground and Media3 only promotes it once
+    // playback starts. When the saved queue cannot be restored nothing plays, so post a placeholder to
+    // meet the foreground start contract and stop, instead of letting the system crash the service.
+    private fun abandonResumeStart() {
+        if (serviceDestroyed || isPlaybackOngoing) return
+        try {
+            val channelId = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+            if (Build.VERSION.SDK_INT >= 26) {
+                getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(
+                        channelId,
+                        getString(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID),
+                        NotificationManager.IMPORTANCE_LOW
+                    )
+                )
+            }
+            val notification = NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(R.drawable.ic_queue)
+                .setSilent(true)
+                .build()
+            ServiceCompat.startForeground(
+                this,
+                RESUME_PLACEHOLDER_NOTIFICATION_ID,
+                notification,
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not post the resumption placeholder", e)
+        }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
 
     private var lastRadioArtist: String? = null
     private var lastRadioTitle: String? = null
@@ -1428,11 +1469,13 @@ private const val WIDGET_COVER_RETRY_MS = 10_000L
 // force-close or stop mid-playback still lands within a few seconds of where you were.
 private const val RESUME_SAVE_INTERVAL_MS = 15000L
 private const val RADIO_HEADER_CHECK_INTERVAL_SECONDS = 30L // Reduced frequency - only fallback when ICY fails
+private const val RESUME_PLACEHOLDER_NOTIFICATION_ID = 1002
 
 @UnstableApi
 internal class QueueRestore(
     private val main: Executor,
     private val updateWidget: (Player) -> Unit,
+    private val onPlaybackResumeFailed: () -> Unit = {},
     private val background: Executor = Executor { Thread(it).start() },
     private val load: () -> MediaItemsWithStartPosition = ::loadSavedQueue
 ) {
@@ -1464,10 +1507,19 @@ internal class QueueRestore(
         media3WillApply = true
         // Media3 applies a playback result to the player, so refuse it if something else
         // filled the queue while it loaded. Metadata-only requests never touch the player.
-        return Futures.transform(shared, { result ->
+        val playback = Futures.transform(shared, { result ->
             check(player.mediaItemCount == 0) { "Queue restore superseded" }
             result
         }, main)
+        Futures.addCallback(playback, object : FutureCallback<MediaItemsWithStartPosition> {
+            override fun onSuccess(result: MediaItemsWithStartPosition) = Unit
+
+            override fun onFailure(t: Throwable) {
+                // A superseded restore means something else filled the player and will play it.
+                if (!destroyed && player.mediaItemCount == 0) onPlaybackResumeFailed()
+            }
+        }, main)
+        return playback
     }
 
     fun cancel() {
