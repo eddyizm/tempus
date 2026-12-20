@@ -14,8 +14,10 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSession.ControllerInfo
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
+import com.eddyizm.tempus.model.Queue
 import com.eddyizm.tempus.util.Constants
 import com.eddyizm.tempus.util.FavoriteRegistry
+import com.eddyizm.tempus.util.Preferences
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.junit.After
@@ -23,7 +25,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.verify
@@ -41,6 +47,150 @@ class BaseSessionCallbackTest {
     fun dropTheRegistryListener() {
         FavoriteRegistry.onChange = null
         FavoriteRegistry.clear()
+    }
+
+    private class RestoreFixture(
+        ids: List<String> = listOf("first", "second"),
+        lastId: String = "second"
+    ) {
+        val player = mock<Player>()
+        val items = ids.map { MediaItem.Builder().setMediaId(it).build() }
+        val tasks = ArrayDeque<Runnable>()
+        var resumeFailures = 0
+        val restore = QueueRestore(
+            main = Executor { it.run() },
+            updateWidget = {},
+            onPlaybackResumeFailed = { resumeFailures++ },
+            background = Executor { tasks.addLast(it) },
+            load = { resumeItems(items, Queue(lastId, playingChanged = 12345L)) }
+        )
+
+        fun request(forPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val context = mock<Context>()
+            val service = mock<BaseMediaService>()
+            val session = mock<MediaSession>()
+            whenever(context.getString(anyInt())).thenReturn("mock_string")
+            whenever(session.player).thenReturn(player)
+            whenever(service.queueRestore).thenReturn(restore)
+            return mockConstruction(SessionCommand::class.java).use {
+                BaseSessionCallback(context, service).onPlaybackResumption(session, mock(), forPlayback)
+            }
+        }
+
+        fun finishLoad() {
+            mockStatic(Preferences::class.java).use {
+                tasks.removeFirst().run()
+            }
+        }
+    }
+
+    @Test
+    fun playbackResumption_takesOverStartupAndReturnsSavedTrack() {
+        val fixture = RestoreFixture()
+        fixture.restore.startup(fixture.player)
+        val future = fixture.request(true)
+        assertEquals(1, fixture.tasks.size)
+        fixture.finishLoad()
+
+        val result = future.get()
+        assertEquals(listOf("first", "second"), result.mediaItems.map { it.mediaId })
+        assertEquals(1, result.startIndex)
+        assertEquals(12345L, result.startPositionMs)
+        verify(fixture.player, never()).setMediaItems(fixture.items, 1, 12345L)
+        verify(fixture.player, never()).prepare()
+        verify(fixture.player, never()).play()
+    }
+
+    @Test
+    fun playbackResumption_missingTrackFallsBackToStart() {
+        val fixture = RestoreFixture(lastId = "removed")
+        val future = fixture.request(true)
+        fixture.finishLoad()
+        assertEquals(0, future.get().startIndex)
+        assertEquals(0L, future.get().startPositionMs)
+    }
+
+    @Test
+    fun playbackResumption_emptyQueueFailsWithoutPlaying() {
+        val fixture = RestoreFixture(ids = emptyList())
+        val future = fixture.request(true)
+        fixture.finishLoad()
+        assertThrows(ExecutionException::class.java) { future.get() }
+        verify(fixture.player, never()).prepare()
+        verify(fixture.player, never()).play()
+        assertEquals(1, fixture.resumeFailures)
+    }
+
+    @Test
+    fun playbackResumption_metadataQueryFailureDoesNotStopService() {
+        val fixture = RestoreFixture(ids = emptyList())
+        val future = fixture.request(false)
+        fixture.finishLoad()
+        assertThrows(ExecutionException::class.java) { future.get() }
+        assertEquals(0, fixture.resumeFailures)
+    }
+
+    @Test
+    fun playbackResumption_metadataQueryKeepsStartupPaused() {
+        val fixture = RestoreFixture()
+        fixture.restore.startup(fixture.player)
+        val future = fixture.request(false)
+        fixture.finishLoad()
+        assertEquals("second", future.get().mediaItems[1].mediaId)
+        verify(fixture.player).setMediaItems(fixture.items, 1, 12345L)
+        verify(fixture.player).prepare()
+        verify(fixture.player, never()).play()
+        verify(fixture.player, never()).playWhenReady = true
+    }
+
+    @Test
+    fun playbackResumption_rejectsSavedQueueWhenPlayerPopulatedDuringLoad() {
+        val fixture = RestoreFixture()
+        fixture.restore.startup(fixture.player)
+        val future = fixture.request(true)
+        whenever(fixture.player.mediaItemCount).thenReturn(1)
+        fixture.finishLoad()
+        assertThrows(ExecutionException::class.java) { future.get() }
+        verify(fixture.player, never()).setMediaItems(fixture.items, 1, 12345L)
+        assertEquals(0, fixture.resumeFailures)
+    }
+
+    @Test
+    fun playbackResumption_metadataQueryReturnsSavedQueueWhenPlayerPopulated() {
+        val fixture = RestoreFixture()
+        val future = fixture.request(false)
+        whenever(fixture.player.mediaItemCount).thenReturn(1)
+        fixture.finishLoad()
+        assertEquals(1, future.get().startIndex)
+        verify(fixture.player, never()).setMediaItems(fixture.items, 1, 12345L)
+    }
+
+    @Test
+    fun startup_remapsAfterServerChangeAndPreparesOnceWithoutPlaying() {
+        val fixture = RestoreFixture()
+        fixture.restore.startup(fixture.player)
+        mockStatic(Preferences::class.java).use { preferences ->
+            preferences.`when`<String> { Preferences.getInUseServerAddress() }
+                .thenReturn("local", "remote")
+            fixture.tasks.removeFirst().run()
+            verify(fixture.player, never()).prepare()
+            fixture.tasks.removeFirst().run()
+        }
+        verify(fixture.player).setMediaItems(fixture.items, 1, 12345L)
+        verify(fixture.player).prepare()
+        verify(fixture.player, never()).play()
+        verify(fixture.player, never()).playWhenReady = true
+    }
+
+    @Test
+    fun playbackResumption_destroyCancelsPendingLoad() {
+        val fixture = RestoreFixture()
+        fixture.restore.startup(fixture.player)
+        val future = fixture.request(true)
+        fixture.restore.cancel()
+        fixture.finishLoad()
+        assertTrue(future.isCancelled)
+        verify(fixture.player, never()).prepare()
     }
 
     @Test

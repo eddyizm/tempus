@@ -225,6 +225,13 @@ open class BaseSessionCallback(
     // onConnect
     // ─────────────────────────────────────────────────────────────
 
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        service.queueRestore.resume(mediaSession.player, isForPlayback)
+
     @OptIn(UnstableApi::class)
     override fun onPlayerInteractionFinished(
         session: MediaSession,
