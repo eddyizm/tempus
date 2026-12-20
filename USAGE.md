@@ -420,13 +420,17 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
+### Server information
+
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
+
 ### Finding a setting
 
 Tap the search icon at the top of Settings and type part of a setting's name or description. Only the matching settings stay on screen, each under its page. Capital letters and accents are ignored, and a match on a page name, such as **Sound**, shows that whole page. The options on the Theme screen are not searched, so search for **Theme** to find that screen.
 
 ### Language
 
-Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Select **System language** to follow your device language.
+Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Dutch is available as **Dutch** (or **Nederlands**, depending on the current language). Select **System language** to follow your device language.
 
 ### Appearance
 

@@ -11,6 +11,7 @@ import com.eddyizm.tempus.App;
 import com.eddyizm.tempus.database.converter.DateConverters;
 import com.eddyizm.tempus.database.converter.StringListConverter;
 import com.eddyizm.tempus.database.dao.ChronologyDao;
+import com.eddyizm.tempus.database.dao.CoverArtDao;
 import com.eddyizm.tempus.database.dao.DownloadDao;
 import com.eddyizm.tempus.database.dao.FavoriteDao;
 import com.eddyizm.tempus.database.dao.InternetRadioStationDao;
@@ -24,6 +25,8 @@ import com.eddyizm.tempus.database.dao.RecentSearchDao;
 import com.eddyizm.tempus.database.dao.ServerDao;
 import com.eddyizm.tempus.database.dao.SessionMediaItemDao;
 import com.eddyizm.tempus.model.Chronology;
+import com.eddyizm.tempus.model.CoverArtBlob;
+import com.eddyizm.tempus.model.CoverArtMapping;
 import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.model.Favorite;
 import com.eddyizm.tempus.model.InternetRadioStationCache;
@@ -39,7 +42,7 @@ import com.eddyizm.tempus.subsonic.models.Playlist;
 
 @UnstableApi
 @Database(
-        version = 24,
+        version = 25,
         entities = {
             Queue.class,
             Server.class,
@@ -54,6 +57,8 @@ import com.eddyizm.tempus.subsonic.models.Playlist;
             InternetRadioStationCache.class,
             PlaylistSong.class,
             SyncedPlaylist.class,
+            CoverArtBlob.class,
+            CoverArtMapping.class,
         },
         autoMigrations = {
                 @AutoMigration(from = 10, to = 11),
@@ -70,6 +75,7 @@ import com.eddyizm.tempus.subsonic.models.Playlist;
                 @AutoMigration(from = 21, to = 22),
                 @AutoMigration(from = 22, to = 23),
                 @AutoMigration(from = 23, to = 24),
+                @AutoMigration(from = 24, to = 25),
         }
 )
 @TypeConverters({DateConverters.class, StringListConverter.class})
@@ -112,4 +118,6 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract LyricsDao lyricsDao();
 
     public abstract InternetRadioStationDao internetRadioStationDao();
+
+    public abstract CoverArtDao coverArtDao();
 }
