@@ -127,6 +127,7 @@ object AutoDownloadPromoter {
 
     private fun promoteToPathA(context: Context, child: Child, streamUri: Uri, serverId: String?) {
         if (!isActiveServer(serverId, child.id)) return
+        DownloaderManager.beginAutoDownloadCoverArt(child.id)
         Log.i(TAG, "Copying ${child.id} from streaming cache to Media3 download cache")
 
         val sourceDataSource = CacheDataSource.Factory()
@@ -176,8 +177,9 @@ object AutoDownloadPromoter {
             streamUri.getQueryParameter("format"),
             streamUri.getQueryParameter("maxBitRate")
         )
-        DownloadRepository().insert(roomDownload)
-        Log.i(TAG, "Promoted ${child.id} to Path A; Room insert queued")
+        DownloadRepository().insertAndWait(roomDownload)
+        cachePromotedCoverArt(context, child, null, serverId, streamUri)
+        Log.i(TAG, "Promoted ${child.id} to Path A; Room row saved")
     }
 
     private fun promoteToPathB(
@@ -188,6 +190,7 @@ object AutoDownloadPromoter {
         serverId: String?
     ) {
         if (!isActiveServer(serverId, child.id)) return
+        DownloaderManager.beginAutoDownloadCoverArt(child.id)
         Log.i(TAG, "Copying ${child.id} from streaming cache to SAF storage")
         val directory = DocumentFile.fromTreeUri(context, Uri.parse(directoryUriString))
         if (directory == null || !directory.canWrite()) {
@@ -282,7 +285,18 @@ object AutoDownloadPromoter {
         }
         MappingUtil.invalidateCachedDownloads()
         ExternalAudioReader.refreshCacheAsync()
-        Log.i(TAG, "Promoted ${child.id} to Path B; Room insert queued")
+        cachePromotedCoverArt(context, child, targetFile.uri, serverId, null)
+        Log.i(TAG, "Promoted ${child.id} to Path B; Room row saved")
+    }
+
+    internal fun cachePromotedCoverArt(
+        context: Context,
+        child: Child,
+        audioUri: Uri?,
+        serverId: String?,
+        downloadCacheUri: Uri?,
+    ) {
+        DownloaderManager.cachePromotedCoverArt(context, child, audioUri, serverId, downloadCacheUri)
     }
 
     private fun isActiveServer(serverId: String?, mediaId: String): Boolean {

@@ -71,4 +71,40 @@ class AutoDownloadPromoterTest {
 
         verifyNoInteractions(context)
     }
+
+    @Test
+    fun cachePromotedCoverArt_preservesServerAndMedia3CacheSourceForPathA() {
+        val context = mock<Context>()
+        val child = Child("song1")
+        val serverId = "server-a"
+        val downloadCacheUri = Uri.parse("https://server-a.example/rest/stream?id=song1")
+
+        mockStatic(DownloaderManager::class.java).use { downloaderManager ->
+            AutoDownloadPromoter.cachePromotedCoverArt(
+                context, child, null, serverId, downloadCacheUri)
+
+            downloaderManager.verify {
+                DownloaderManager.cachePromotedCoverArt(
+                    context, child, null, serverId, downloadCacheUri)
+            }
+        }
+    }
+
+    @Test
+    fun cachePromotedCoverArt_preservesServerAndLocalAudioSourceForPathB() {
+        val context = mock<Context>()
+        val child = Child("song1")
+        val serverId = "server-a"
+        val externalAudioUri = Uri.parse("content://downloads/song1")
+
+        mockStatic(DownloaderManager::class.java).use { downloaderManager ->
+            AutoDownloadPromoter.cachePromotedCoverArt(
+                context, child, externalAudioUri, serverId, null)
+
+            downloaderManager.verify {
+                DownloaderManager.cachePromotedCoverArt(
+                    context, child, externalAudioUri, serverId, null)
+            }
+        }
+    }
 }
