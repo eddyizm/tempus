@@ -9,11 +9,14 @@ import android.os.Looper;
 import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.Log;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.exoplayer.RenderersFactory;
 import androidx.media3.exoplayer.offline.Download;
 import androidx.media3.exoplayer.offline.DownloadCursor;
@@ -37,7 +40,9 @@ import com.eddyizm.tempus.util.MusicUtil;
 import com.eddyizm.tempus.util.Preferences;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -62,6 +67,7 @@ public class DownloaderManager {
     // Handed to the service and not yet finished, the map above only learns of a download once it completes.
     private static final Set<String> requested = ConcurrentHashMap.newKeySet();
     private static final Set<String> removedCoverArtTracks = ConcurrentHashMap.newKeySet();
+    private static final Object COVER_ART_OWNERSHIP_LOCK = new Object();
     private static final AtomicInteger removalGeneration = new AtomicInteger();
     private static final ExecutorService COVER_ART_EXECUTOR = Executors.newSingleThreadExecutor();
 
@@ -113,7 +119,9 @@ public class DownloaderManager {
         download.setDownloadUri(mediaItem.requestMetadata.mediaUri.toString());
         // Marked before the send so a completion racing this call cannot leave the id behind.
         DownloadRequest request = buildDownloadRequest(mediaItem);
-        removedCoverArtTracks.remove(mediaItem.mediaId);
+        synchronized (COVER_ART_OWNERSHIP_LOCK) {
+            removedCoverArtTracks.remove(mediaItem.mediaId);
+        }
         requested.add(mediaItem.mediaId);
         insertDatabase(download);
         return request;
@@ -212,8 +220,10 @@ public class DownloaderManager {
 
     public void removeAll() {
         removalGeneration.incrementAndGet();
-        removedCoverArtTracks.addAll(downloads.keySet());
-        removedCoverArtTracks.addAll(requested);
+        synchronized (COVER_ART_OWNERSHIP_LOCK) {
+            removedCoverArtTracks.addAll(downloads.keySet());
+            removedCoverArtTracks.addAll(requested);
+        }
         requested.clear();
         DownloadService.sendRemoveAllDownloads(context, DownloaderService.class, false);
         deleteAllDatabase();
@@ -276,11 +286,17 @@ public class DownloaderManager {
     }
 
     public static void cacheCompletedExternalCoverArt(Context context, Child track, Uri audioUri) {
-        if (context == null || track == null || TextUtils.isEmpty(track.getId()) || audioUri == null) {
+        cacheCompletedCoverArt(context, track, audioUri);
+    }
+
+    public static void cacheCompletedCoverArt(Context context, Child track, @Nullable Uri audioUri) {
+        if (context == null || track == null || TextUtils.isEmpty(track.getId())) {
             return;
         }
 
-        removedCoverArtTracks.remove(track.getId());
+        synchronized (COVER_ART_OWNERSHIP_LOCK) {
+            removedCoverArtTracks.remove(track.getId());
+        }
         if (!Preferences.isExperimentalCoverArtCacheEnabled()) {
             return;
         }
@@ -301,6 +317,138 @@ public class DownloaderManager {
         } catch (RejectedExecutionException e) {
             Log.w(TAG, "Unable to schedule cover art caching for " + track.getId(), e);
         }
+    }
+
+    public static void beginAutoDownloadCoverArt(String mediaId) {
+        if (TextUtils.isEmpty(mediaId)) return;
+        synchronized (COVER_ART_OWNERSHIP_LOCK) {
+            removedCoverArtTracks.remove(mediaId);
+        }
+    }
+
+    /**
+     * Caches artwork for an auto-promoted track without network access. The server identity and
+     * local audio source are captured by the promotion, rather than inferred from the current UI.
+     */
+    public static void cachePromotedCoverArt(
+            Context context,
+            Child track,
+            @Nullable Uri audioUri,
+            @Nullable String serverId,
+            @Nullable Uri downloadCacheUri) {
+        if (context == null || track == null || TextUtils.isEmpty(track.getId())
+                || TextUtils.isEmpty(serverId)
+                || !Preferences.isExperimentalCoverArtCacheEnabled()
+                || !serverId.equals(Preferences.getServerId())
+                || removedCoverArtTracks.contains(track.getId())) {
+            return;
+        }
+
+        Context appContext = context.getApplicationContext();
+        try {
+            COVER_ART_EXECUTOR.execute(() -> {
+                if (!serverId.equals(Preferences.getServerId())
+                        || removedCoverArtTracks.contains(track.getId())) {
+                    return;
+                }
+                processPromotedCoverArt(appContext, track, audioUri, serverId, downloadCacheUri);
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Unable to schedule promoted cover art caching for " + track.getId(), e);
+        }
+    }
+
+    private static void processPromotedCoverArt(
+            Context context,
+            Child track,
+            @Nullable Uri audioUri,
+            String serverId,
+            @Nullable Uri downloadCacheUri) {
+        if (!Preferences.isExperimentalCoverArtCacheEnabled()
+                || !serverId.equals(Preferences.getServerId())
+                || removedCoverArtTracks.contains(track.getId())
+                || !getDownloadRepository().hasCompletedDownload(track.getId())) {
+            return;
+        }
+
+        CoverArtCacheManager cacheManager = CoverArtCacheManager.getInstance(context);
+        String coverArtId = track.getCoverArtId();
+        String albumId = track.getAlbumId();
+        if (!serverId.equals(Preferences.getServerId())
+                || removedCoverArtTracks.contains(track.getId())) {
+            return;
+        }
+        File cachedFile = cacheManager.resolveLocalFile(
+                serverId,
+                track.getId(),
+                albumId,
+                coverArtId,
+                Preferences.getImageSize(),
+                Preferences.isDataSavingMode() || !CacheUtil.isConnected());
+        if (cachedFile == null) {
+            File temporaryAudioFile = null;
+            try {
+                Uri embeddedAudioUri = audioUri;
+                if (embeddedAudioUri == null && downloadCacheUri != null) {
+                    temporaryAudioFile = copyPromotedAudioFromDownloadCache(context, downloadCacheUri);
+                    if (temporaryAudioFile != null) {
+                        embeddedAudioUri = Uri.fromFile(temporaryAudioFile);
+                    }
+                }
+                if (embeddedAudioUri != null) {
+                    EmbeddedArtworkExtractor.getDefault().extractAndCache(
+                            context, cacheManager, serverId, track, false, embeddedAudioUri);
+                }
+            } catch (IOException e) {
+                Log.d(TAG, "No cached audio available for promoted artwork on " + track.getId(), e);
+            } finally {
+                if (temporaryAudioFile != null && !temporaryAudioFile.delete()) {
+                    Log.w(TAG, "Could not delete temporary artwork source for " + track.getId());
+                }
+            }
+        }
+
+        if (serverId.equals(Preferences.getServerId())
+                && getDownloadRepository().hasCompletedDownload(track.getId())) {
+            synchronized (COVER_ART_OWNERSHIP_LOCK) {
+                if (!removedCoverArtTracks.contains(track.getId())
+                        && serverId.equals(Preferences.getServerId())
+                        && getDownloadRepository().hasCompletedDownload(track.getId())
+                        && !cacheManager.pin(serverId, track.getId(), albumId, coverArtId)) {
+                    Log.w(TAG, "Unable to pin promoted cover art for " + track.getId());
+                }
+            }
+        }
+    }
+
+    private static File copyPromotedAudioFromDownloadCache(Context context, Uri mediaUri) throws IOException {
+        File temporaryAudioFile = File.createTempFile("promoted-artwork-", ".audio", context.getCacheDir());
+        CacheDataSource source = new CacheDataSource.Factory()
+                .setCache(DownloadUtil.getDownloadCache(context))
+                .setUpstreamDataSourceFactory(null)
+                .createDataSource();
+        try {
+            try {
+                source.open(new DataSpec.Builder().setUri(mediaUri).build());
+                try (OutputStream output = new FileOutputStream(temporaryAudioFile)) {
+                    byte[] buffer = new byte[16 * 1024];
+                    int read;
+                    while ((read = source.read(buffer, 0, buffer.length)) != C.RESULT_END_OF_INPUT) {
+                        output.write(buffer, 0, read);
+                    }
+                }
+            } finally {
+                source.close();
+            }
+        } catch (IOException e) {
+            temporaryAudioFile.delete();
+            throw e;
+        }
+        if (temporaryAudioFile.length() == 0L) {
+            temporaryAudioFile.delete();
+            return null;
+        }
+        return temporaryAudioFile;
     }
 
     private static void processCompletedCoverArt(Context context, String mediaId, String serverId) {
@@ -409,11 +557,13 @@ public class DownloaderManager {
             Child track,
             String albumId,
             String coverArtId) {
-        if (removedCoverArtTracks.contains(track.getId())) {
-            return;
-        }
-        if (!cacheManager.pin(serverId, track.getId(), albumId, coverArtId)) {
-            Log.w(TAG, "Unable to pin completed cover art for " + track.getId());
+        synchronized (COVER_ART_OWNERSHIP_LOCK) {
+            if (removedCoverArtTracks.contains(track.getId())) {
+                return;
+            }
+            if (!cacheManager.pin(serverId, track.getId(), albumId, coverArtId)) {
+                Log.w(TAG, "Unable to pin completed cover art for " + track.getId());
+            }
         }
     }
 
@@ -429,7 +579,9 @@ public class DownloaderManager {
         for (com.eddyizm.tempus.model.Download download : removalSnapshot) {
             if (download != null && !TextUtils.isEmpty(download.getId())) {
                 removedIds.add(download.getId());
-                removedCoverArtTracks.add(download.getId());
+                synchronized (COVER_ART_OWNERSHIP_LOCK) {
+                    removedCoverArtTracks.add(download.getId());
+                }
             }
         }
 
