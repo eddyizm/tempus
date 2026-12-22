@@ -750,7 +750,34 @@ class UpnpPlayer(
             if (state == "PLAYING") break
             SystemClock.sleep(SEEK_WAIT_POLL_MS)
         }
+        if (isKodi) return seekUntilTaken(positionMs, generation, deadline)
         return generation == loadGeneration && !released && seekOrKeepPlaying(positionMs)
+    }
+
+    // Kodi reports playing before it has opened the stream, and answers a Seek sent then with OK but ignores it.
+    // So this waits for the track's length, then checks where Kodi plays and asks again if it is not there.
+    private fun seekUntilTaken(positionMs: Long, generation: Long, deadline: Long): Boolean {
+        var sent = false
+        while (generation == loadGeneration && !released && SystemClock.elapsedRealtime() < deadline) {
+            val position = try {
+                controlPoint.positionInfo(device)
+            } catch (e: Exception) {
+                break
+            }
+            // Kodi still names the track before for about a second after a handover.
+            val trackUri = position["TrackURI"]
+            val opened = (asMillis(position["TrackDuration"]) ?: 0L) > 0L &&
+                (trackUri.isNullOrBlank() || trackUri == rendererUrl)
+            if (opened) {
+                if (sent && (asMillis(position["RelTime"]) ?: 0L) >= positionMs - REBASE_MS) return true
+                if (!seekOrKeepPlaying(positionMs)) return false
+                sent = true
+            }
+            SystemClock.sleep(if (opened) SEEK_CHECK_MS else SEEK_WAIT_POLL_MS)
+        }
+        if (generation != loadGeneration || released) return false
+        // A stream without a length gets the one Seek it always got.
+        return !sent && seekOrKeepPlaying(positionMs)
     }
 
     // Remote error, not network failure, or the service reloads every five seconds forever.
@@ -1215,6 +1242,8 @@ class UpnpPlayer(
         private val SEEK_WAIT_MS = TimeUnit.SECONDS.toMillis(5)
 
         private const val SEEK_WAIT_POLL_MS = 200L
+
+        private const val SEEK_CHECK_MS = 500L
 
         private const val DEFAULT_MAX_VOLUME = 100
 
