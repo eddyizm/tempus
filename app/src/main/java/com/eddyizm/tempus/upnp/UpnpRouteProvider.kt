@@ -2,6 +2,7 @@ package com.eddyizm.tempus.upnp
 
 import android.content.Context
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -17,10 +18,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+/** [forSystem] is set when Android binds it for the output switcher, and left out for the app's own list. */
 class UpnpRouteProvider(
     context: Context,
     private val controlPoint: UpnpControlPoint = UpnpControlPoint(),
-    private val searchesWhenPassive: Boolean = true
+    private val forSystem: Boolean = false
 ) : MediaRouteProvider(context) {
 
     // Both name the device, since the framework selects the new route before unselecting the old.
@@ -54,6 +56,11 @@ class UpnpRouteProvider(
     private var enabled = true
     private var request: MediaRouteDiscoveryRequest? = null
 
+    // The casts Android runs through this provider, told about every change of the routes.
+    private var routes: Map<String, MediaRouteDescriptor> = emptyMap()
+    private val casts = LinkedHashSet<SystemCast>()
+
+    @Volatile private var asked = false
     @Volatile private var scanning = false
     private var activeScan = false
     @Volatile private var scanInFlight = false
@@ -61,23 +68,27 @@ class UpnpRouteProvider(
     private val rescan = object : Runnable {
         override fun run() {
             if (!scanning) return
-            // The worker's queue is unbounded, so a tick posted while a scan runs builds a backlog.
-            if (!scanInFlight && !worker.isShutdown) {
-                scanInFlight = true
-                worker.execute {
-                    try {
-                        scanOnce()
-                    } finally {
-                        scanInFlight = false
-                    }
-                }
-            }
+            startScan()
             handler.postDelayed(this, if (activeScan) ACTIVE_INTERVAL_MS else PASSIVE_INTERVAL_MS)
+        }
+    }
+
+    private fun startScan() {
+        // The worker's queue is unbounded, so a tick posted while a scan runs builds a backlog.
+        if (scanInFlight || worker.isShutdown) return
+        scanInFlight = true
+        worker.execute {
+            try {
+                scanOnce()
+            } finally {
+                scanInFlight = false
+            }
         }
     }
 
     /** The executor thread is not a daemon and the owning service cycles often, leaking one per cycle. */
     fun release() {
+        asked = false
         scanning = false
         handler.removeCallbacksAndMessages(null)
         worker.shutdown()
@@ -85,8 +96,9 @@ class UpnpRouteProvider(
 
     // Searches for an active request, which the devices sheet and the system output switcher make while they are open.
     // The media service's request behind the system switcher is passive and only keeps the system asking, so a cast
-    // that is running searches for nothing. Without that switcher only the open sheet asks, passive once
-    // AndroidX ends its active scan after 30 seconds, and the search goes on at a slower pace.
+    // that is running searches for nothing. Before Android 14 the switcher does not make an active one, so there a
+    // passive request searches once. Without that switcher only the open sheet asks, passive once AndroidX ends its
+    // active scan after 30 seconds, and the search goes on at a slower pace.
     override fun onDiscoveryRequestChanged(request: MediaRouteDiscoveryRequest?) {
         this.request = request
         applyDiscovery()
@@ -99,6 +111,7 @@ class UpnpRouteProvider(
         if (!enabled) {
             devices = emptyMap()
             volumes = emptyMap()
+            routes = emptyMap()
             setDescriptor(null)
         }
         applyDiscovery()
@@ -106,9 +119,11 @@ class UpnpRouteProvider(
 
     private fun applyDiscovery() {
         val request = request
-        val asked = enabled && request?.selector?.hasControlCategory(CATEGORY_UPNP) == true
+        val newlyAsked = !asked
+        asked = enabled && request?.selector?.hasControlCategory(CATEGORY_UPNP) == true
         val active = asked && request?.isActiveScan == true
-        val wanted = active || (asked && searchesWhenPassive)
+        val wanted = active || (asked && !forSystem)
+        if (asked && newlyAsked && !wanted && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startScan()
         if (wanted == scanning && active == activeScan) return
         scanning = wanted
         activeScan = active
@@ -118,7 +133,7 @@ class UpnpRouteProvider(
 
     private fun scanOnce() {
         repeat(ROUNDS_PER_SCAN) {
-            if (!scanning) return
+            if (!asked) return
             val found = try {
                 controlPoint.discover()
             } catch (e: Exception) {
@@ -151,7 +166,7 @@ class UpnpRouteProvider(
     }
 
     private fun publish() {
-        val builder = MediaRouteProviderDescriptor.Builder()
+        val published = LinkedHashMap<String, MediaRouteDescriptor>()
         for ((id, device) in devices) {
             val volume = volumes[id]
             val route = MediaRouteDescriptor.Builder(id, device.friendlyName.ifBlank { "UPnP renderer" })
@@ -166,22 +181,91 @@ class UpnpRouteProvider(
             } else {
                 route.setVolumeHandling(MediaRouter.RouteInfo.PLAYBACK_VOLUME_FIXED)
             }
-            builder.addRoute(
-                route
-                    .setEnabled(true)
-                    // The system picker lists routes to any app asking for their category, so only Tempus may.
-                    .setVisibilityRestricted(setOf(context.packageName))
-                    .build()
-            )
+            published[id] = route
+                .setEnabled(true)
+                // The system picker lists routes to any app asking for their category, so only Tempus may.
+                .setVisibilityRestricted(setOf(context.packageName))
+                .build()
         }
-        setDescriptor(builder.build())
+        routes = published
+        setDescriptor(
+            MediaRouteProviderDescriptor.Builder()
+                .addRoutes(published.values)
+                .setSupportsDynamicGroupRoute(forSystem)
+                .build()
+        )
+        casts.forEach { it.announce() }
     }
 
     // The service is exported for the system, so another app could bind it and pick a renderer for Tempus.
-    override fun onCreateRouteController(routeId: String, options: RouteControllerOptions): RouteController? {
-        val client = options.clientPackageName
-        if (client.isNotEmpty() && client != context.packageName) return null
-        return onCreateRouteController(routeId)
+    private fun isForeign(options: RouteControllerOptions): Boolean =
+        options.clientPackageName.let { it.isNotEmpty() && it != context.packageName }
+
+    override fun onCreateRouteController(routeId: String, options: RouteControllerOptions): RouteController? =
+        if (isForeign(options)) null else onCreateRouteController(routeId)
+
+    override fun onCreateDynamicGroupRouteController(
+        initialMemberRouteId: String,
+        routeControllerOptions: RouteControllerOptions
+    ): DynamicGroupRouteController? {
+        if (!forSystem || isForeign(routeControllerOptions)) return null
+        if (!canPlayOn(initialMemberRouteId)) return null
+        return SystemCast(initialMemberRouteId).also {
+            casts += it
+            it.announce()
+        }
+    }
+
+    private fun canPlayOn(routeId: String): Boolean =
+        routeId in routes && selectionListener?.acceptsSelection() != false
+
+    /**
+     * A cast Android runs, as a group that always holds one renderer. Android lists the other renderers in its switcher
+     * only when the cast names them as places it can move to, which AndroidX offers for groups alone. AndroidX selects
+     * and unselects the renderer itself through [onCreateRouteController], the new one before the old.
+     */
+    private inner class SystemCast(private var routeId: String) : DynamicGroupRouteController() {
+
+        /** Android learns of the cast from this too, a plain route is only announced after the next search. */
+        fun announce() {
+            val current = routes[routeId] ?: return
+            notifyDynamicRoutesChanged(
+                MediaRouteDescriptor.Builder(current).setId(CAST_ID).build(),
+                routes.map { (id, route) ->
+                    val playing = id == routeId
+                    DynamicRouteDescriptor.Builder(route)
+                        .setSelectionState(
+                            if (playing) DynamicRouteDescriptor.SELECTED else DynamicRouteDescriptor.UNSELECTED
+                        )
+                        .setIsTransferable(!playing)
+                        .build()
+                }
+            )
+        }
+
+        override fun onUpdateMemberRoutes(routeIds: List<String>?) {
+            val next = routeIds?.firstOrNull() ?: return
+            if (next == routeId || !canPlayOn(next)) return
+            routeId = next
+            announce()
+        }
+
+        // One renderer at a time.
+        override fun onAddMemberRoute(routeId: String) = Unit
+
+        override fun onRemoveMemberRoute(routeId: String) = Unit
+
+        override fun onSetVolume(volume: Int) {
+            devices[routeId]?.let { selectionListener?.onVolumeRequested(it, volume) }
+        }
+
+        override fun onUpdateVolume(delta: Int) {
+            devices[routeId]?.let { selectionListener?.onVolumeAdjusted(it, delta) }
+        }
+
+        override fun onRelease() {
+            casts -= this
+        }
     }
 
     override fun onCreateRouteController(routeId: String): RouteController? {
@@ -212,6 +296,8 @@ class UpnpRouteProvider(
         const val CATEGORY_UPNP = "com.eddyizm.tempus.UPNP"
 
         private val CONTROL_FILTER = IntentFilter().apply { addCategory(CATEGORY_UPNP) }
+
+        private const val CAST_ID = "upnp-cast"
 
         private const val ROUNDS_PER_SCAN = 3
 

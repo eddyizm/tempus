@@ -21,7 +21,7 @@ class UpnpRouteProviderService : MediaRouteProviderService() {
     }
 
     override fun onCreateMediaRouteProvider(): MediaRouteProvider {
-        val provider = UpnpRouteProvider(this, UpnpRoutes.controlPoint, searchesWhenPassive = false)
+        val provider = UpnpRouteProvider(this, UpnpRoutes.controlPoint, forSystem = true)
         provider.selectionListener = UpnpRoutes
         provider.setEnabled(Preferences.isUpnpEnabled())
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)

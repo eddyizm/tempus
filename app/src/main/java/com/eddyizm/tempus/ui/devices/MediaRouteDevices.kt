@@ -6,11 +6,13 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
@@ -19,6 +21,7 @@ import com.eddyizm.tempus.upnp.UpnpRouteProvider
 import com.eddyizm.tempus.upnp.UpnpRouteServices
 import com.eddyizm.tempus.util.Flavors
 import com.eddyizm.tempus.util.Preferences
+import kotlinx.coroutines.delay
 
 internal class MediaRouteDevices(private val context: Context) : DeviceSource {
     private val router = MediaRouter.getInstance(context)
@@ -59,8 +62,15 @@ internal class MediaRouteDevices(private val context: Context) : DeviceSource {
 
     // Closing the sheet ends its search, and the system then unbinds the renderers' provider when it has no session
     // yet, losing the cast halfway. So the search goes on until the route is selected, or the pick has failed.
+    @SuppressLint("RestrictedApi")
     private fun select(route: MediaRouter.RouteInfo) {
         if (UpnpRouteServices.throughSystem) {
+            // Between renderers the cast itself moves. AndroidX never clears its pending pick for that, so after a move
+            // in the system switcher select() could take the same renderer for already picked and do nothing.
+            if (route.isUpnp && router.selectedRoute.isUpnp) {
+                router.transferToRoute(route)
+                return
+            }
             val handler = Handler(Looper.getMainLooper())
             val hold = object : MediaRouter.Callback() {
                 override fun onRouteSelected(router: MediaRouter, route: MediaRouter.RouteInfo, reason: Int) {
@@ -90,11 +100,30 @@ internal class MediaRouteDevices(private val context: Context) : DeviceSource {
             refresh()
             onDispose { router.removeCallback(callback) }
         }
+        if (UpnpRouteServices.throughSystem) KeepSearching(selector)
         return rows
     }
 }
 
+// AndroidX turns an active search passive after 30 seconds, and Samsung then drops the renderers from an open sheet.
+// This keeps it active for Android. The provider has a limit of its own and sends no more search packets by then.
+@Composable
+private fun KeepSearching(selector: MediaRouteSelector) {
+    val router = MediaRouter.getInstance(LocalContext.current)
+    val search = remember { object : MediaRouter.Callback() {} }
+    DisposableEffect(search) { onDispose { router.removeCallback(search) } }
+    LaunchedEffect(search) {
+        while (true) {
+            router.addCallback(selector, search,
+                MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY or MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+            delay(SEARCH_RENEWAL_MS)
+        }
+    }
+}
+
 private const val SELECT_TIMEOUT_MS = 10_000L
+
+private const val SEARCH_RENEWAL_MS = 25_000L
 
 private enum class UpnpSearch { NONE, RUNNING, DONE }
 
