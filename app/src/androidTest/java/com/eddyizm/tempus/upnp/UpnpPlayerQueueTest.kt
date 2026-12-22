@@ -683,6 +683,61 @@ class UpnpPlayerQueueTest {
     }
 
     @Test
+    fun aTrackTappedOnKodiIsNotSentBackToItsBeginning() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 0L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(3000)
+        actions.clear()
+
+        // The way the app plays a tapped song: a new queue, then a seek to the song's beginning.
+        onMain {
+            player.setMediaItems(listOf(itemAt(2), itemAt(3)), 0, 0L)
+            player.prepare()
+            player.seekTo(0, 0L)
+            player.play()
+        }
+        SystemClock.sleep(3000)
+
+        assertEquals("the tapped track was not handed over: $handovers", urlAt(2), handovers.last())
+        assertFalse("a track already at its beginning was sent back there: $actions", actions.contains("Seek"))
+    }
+
+    @Test
+    fun kodiFarPastThePositionIsSentBackToIt() {
+        actAsKodi()
+        reportedRelTime = "00:01:30"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 30_000L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(2500)
+
+        assertEquals("seeks: $actions", 1, actions.count { it == "Seek" })
+        assertEquals("00:00:30", reportedRelTime)
+    }
+
+    @Test
+    fun aPauseRightAfterAStationStartsOnKodiDoesNotWait() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        reportedDuration = "00:00:00"
+        val station = MediaItem.Builder().setMediaId("ir-1").setUri("http://192.0.2.60:8000/live").build()
+        onMain {
+            player.setMediaItems(listOf(station), 0, 30_000L)
+            player.playWhenReady = true
+            player.playWhenReady = false
+        }
+        SystemClock.sleep(1500)
+
+        assertTrue("the pause waited behind the start: $actions", actions.contains("Pause"))
+        assertFalse("a station was seeked: $actions", actions.contains("Seek"))
+    }
+
+    @Test
     fun kodiIsNotSeekedBeforeItKnowsTheLength() {
         actAsKodi()
         reportedRelTime = "00:00:00"
