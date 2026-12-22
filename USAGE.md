@@ -171,6 +171,16 @@ Tap the app name in the toolbar on the Music tab of Home, or on Library. A secon
 
 The setting is hidden when there is only one library to choose from.
 
+**All songs**
+
+Library has an **All songs** entry, and the same screen is available from the navigation drawer under "Filter all". It lists every song the server returns for an empty search request, in pages loaded as you scroll, and follows the active music-library filter. Some servers reject empty searches; in that case the screen shows an empty-state message rather than retrying indefinitely. You can still browse by album, artist, genre or playlist there.
+
+**Song list sorting**
+
+Song lists with a sort button (starred tracks, top songs, multi-genre lists and All songs) can be ordered by name, artist, album or how recently a track was starred. Sorting happens locally in the app, not on the server. On lists that load more songs as you scroll, the order is applied to the songs loaded so far, so newly loaded pages are inserted into the current order. The chosen sort survives a refresh and screen rotation, and it also applies to search filtering and to the queue built from the displayed list.
+
+The queue button on a song list appends the songs **currently displayed**, in the visible order — including any search filter and sort. It does not fetch more songs from the server and does not start playback; the current track keeps playing. On very large libraries the mapping work is done off the main thread, but a queue with tens of thousands of entries may still take a moment to appear. Shuffle starts playback from a shuffled copy of the loaded songs instead; it never reorders the list on screen.
+
 ### Folder or index playback
 
 If your Subsonic-compatible server exposes the folder tree **or** provides an artist index (for example Gonic, Navidrome, or any backend with folder browsing enabled), Tempus lets you play an entire folder from anywhere in the library hierarchy:
@@ -202,8 +212,9 @@ Tap the artwork to show four buttons over it, and tap again to hide them.
 3. Adds this track again, followed by songs similar to it, right after the current track (Instant Mix). It uses [getSimilarSongs](https://opensubsonic.netlify.app/docs/endpoints/getsimilarsongs/) of the OpenSubsonic API, so which songs you get depends on your server. For example, Navidrome gets 15 similar artists from Last.fm, then 20 top songs from each.
 4. Opens the lyrics.
 
-Below the playback controls is a row of three buttons.
+Below the playback controls is a row of buttons.
 
+- **Devices** lets you pick where the music plays, see [Playing on another device](#playing-on-another-device). While it plays on a network speaker or a TV, that device's name shows under the button.
 - **Sleep timer** stops playback after 5 to 60 minutes, after a number of minutes you type in, or at the end of the current track. The volume fades out before playback pauses. While a timer is set, the time left shows under the button, and tapping it again lets you cancel.
 - **Lyrics** slides over to the lyrics. Tap it again or swipe back to return.
 - **Queue** opens the queue.
@@ -266,6 +277,10 @@ The Track and Album lists are sorted by album artist, then album, then disc and 
 
 In a playlist's ⋮ menu, turn on **Keep synced**. Tempus downloads every track of the playlist that is not on the phone yet, then checks again each time you open the playlist and once each time the app starts, and downloads any track added since. Tracks removed from the playlist stay downloaded. There is no check while Tempus is closed.
 
+**Auto-download played tracks**
+
+Turn on **Auto-download played tracks** under **Settings → Data** to save eligible music for offline playback (off by default). Tempus saves a track when it finishes or when you move on after it has played long enough to count as played. It copies the complete track from the streaming cache, so it does not request another copy from your server. The saved file uses the streaming format and bitrate, not the separate download-quality settings, and goes to your configured download storage. If the full track is not in the streaming cache, Tempus skips it rather than downloading the missing data. Radio and podcasts are not included, and tracks already downloaded or queued for download are left alone.
+
 **Download only on Wi-Fi**, under Settings → Data, pauses downloads on mobile data and resumes them on Wi-Fi. It does not apply when downloads are saved to a folder you picked.
 
 ### Continue listening
@@ -291,15 +306,20 @@ The spot is also saved as a bookmark on your server, if the server supports book
 
 ## Playing on another device
 
-Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap the cast button in the toolbar, pick the device, and the queue, the position and the play state move to it while the app keeps the controls. On the GitHub build the same button lists Chromecast devices and network renderers together. On the degoogled build the button shows a speaker icon, not the Cast icon.
+Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap **Devices** in the toolbar or at the bottom of the expanded player and pick the device. The queue moves to it with the position and the play state while the app keeps the controls. On the GitHub build Chromecast devices are listed with the network renderers under **Speakers and TVs**.
 
-On Android 11 and newer the renderers also appear in Android's own output switcher, the device chip on the media player in the notification shade, next to the phone and Bluetooth devices. From there you can start casting or move straight from one renderer to another without opening the app, and the switcher names the renderer as the output while it plays. Picking the phone or a Bluetooth device there brings the music back and it keeps playing, as switching between Android's own outputs does. Stopping the cast, with the stop button in the switcher or **Stop casting** in the app, pauses it instead. Turning UPnP off in the settings removes the renderers from the switcher too.
+On Android 11 and newer the renderers can also appear in Android's own output switcher. Turn on **Show in Android's output switcher** under **UPnP / DLNA renderers** in the settings and restart Tempus. It is off by default, because on phones with Google Play services Google then searches for cast devices for a few seconds whenever Tempus is opened, on the degoogled build too. The output switcher is the device chip on the media player in the notification shade, next to the phone and Bluetooth devices. From there you can start casting or move straight from one renderer to another without opening the app, and the switcher names the renderer as the output while it plays. Picking the phone or a Bluetooth device there brings the music back and it keeps playing, as switching between Android's own outputs does. Stopping the cast, with the stop button in the switcher or by picking **This device** in the app, pauses it instead. Turning UPnP off in the settings removes the renderers from the switcher too.
+
+On Android 11 to 14, Android can start Tempus again in the background after a force stop while this setting is on.
 
 On Samsung phones the switcher only lists the renderers before anything plays on them when Tempus is set to **Casting** in the phone's Google Cast playback settings. Pick it there once.
 
 <p align="left">
     <img src="mockup/usage/toolbar_github.png" width=400 style="margin-right:16px;">
     <img src="mockup/usage/toolbar_degoogled.png" width=400>
+</p>
+<p align="left">
+    <img src="mockup/usage/player_devices.png" width=400>
 </p>
 
 The renderer fetches the music from your server itself. Nothing is streamed through the phone, which is how the protocol works. Downloaded tracks are played from your server too, because the renderer cannot reach what is stored on the phone.
@@ -412,13 +432,17 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
+### Server information
+
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
+
 ### Finding a setting
 
 Tap the search icon at the top of Settings and type part of a setting's name or description. Only the matching settings stay on screen, each under its page. Capital letters and accents are ignored, and a match on a page name, such as **Sound**, shows that whole page. The options on the Theme screen are not searched, so search for **Theme** to find that screen.
 
 ### Language
 
-Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Select **System language** to follow your device language.
+Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Dutch is available as **Dutch** (or **Nederlands**, depending on the current language). Select **System language** to follow your device language.
 
 ### Appearance
 

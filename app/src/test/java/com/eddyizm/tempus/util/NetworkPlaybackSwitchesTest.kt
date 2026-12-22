@@ -39,6 +39,13 @@ class NetworkPlaybackSwitchesTest {
     }
 
     @Test
+    fun outputSwitcherIsOffUntilTurnedOn() {
+        withPreferences(mapOf(Preferences.UPNP_ENABLED to true)) {
+            assertFalse(Preferences.isUpnpOutputSwitcherEnabled())
+        }
+    }
+
+    @Test
     fun lanRemoteIsOffUntilTurnedOn() {
         withPreferences(emptyMap()) {
             assertFalse(Preferences.isLanRemoteEnabled())

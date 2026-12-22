@@ -4,39 +4,50 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.mediarouter.media.MediaTransferReceiver
 import com.eddyizm.tempus.util.Preferences
 
 /**
- * Turns the route provider services on only while UPnP is on. The system binds an exported provider whenever any
- * app looks for routes, and that would start Tempus again right after a force stop, even with UPnP off.
+ * Turns on what the system output switcher needs, only while UPnP and the switcher setting are both on. The system
+ * binds an exported provider whenever any app looks for routes, which would start Tempus again right after a force
+ * stop, and Google Play services search for cast devices each time an app with a MediaTransferReceiver is opened.
  */
 object UpnpRouteServices {
 
-    /** Which of the two services should run: the one the system binds from Android 11, the local one before. */
-    data class Wanted(val system: Boolean, val local: Boolean)
+    /**
+     * Whether this process offers the renderers through the system. AndroidX looks for the MediaTransferReceiver only
+     * once, so this is settled at app start and a change of the setting counts from the next one.
+     */
+    @Volatile var throughSystem = false
+        private set
 
-    fun wanted(upnpEnabled: Boolean, sdkInt: Int): Wanted {
-        val hasSystemSwitcher = sdkInt >= Build.VERSION_CODES.R
-        return Wanted(system = upnpEnabled && hasSystemSwitcher, local = upnpEnabled && !hasSystemSwitcher)
+    fun wanted(upnpEnabled: Boolean, switcherEnabled: Boolean, sdkInt: Int): Boolean =
+        upnpEnabled && switcherEnabled && sdkInt >= Build.VERSION_CODES.R
+
+    /** Called once at app start, before anything uses MediaRouter. */
+    fun start(context: Context) {
+        throughSystem = wanted(Preferences.isUpnpEnabled(), Preferences.isUpnpOutputSwitcherEnabled(), Build.VERSION.SDK_INT)
+        apply(context, throughSystem)
     }
 
-    /** Called at app start and whenever the UPnP switch changes. */
-    fun sync(context: Context) {
-        val wanted = wanted(Preferences.isUpnpEnabled(), Build.VERSION.SDK_INT)
-        apply(context, UpnpRouteProviderService::class.java, wanted.system)
-        apply(context, UpnpLocalRouteProviderService::class.java, wanted.local)
+    /** Called when the UPnP switch changes. */
+    fun sync(context: Context) = apply(context, throughSystem && Preferences.isUpnpEnabled())
+
+    private fun apply(context: Context, enabled: Boolean) {
+        setEnabled(context, UpnpRouteProviderService::class.java, enabled)
+        setEnabled(context, MediaTransferReceiver::class.java, enabled)
     }
 
-    // Off is the manifest's default, so a user who never turns UPnP on causes no write at all.
-    private fun apply(context: Context, service: Class<*>, enabled: Boolean) {
-        val component = ComponentName(context, service)
+    // Off is the manifest's default, so a user who never turns this on causes no write at all.
+    private fun setEnabled(context: Context, component: Class<*>, enabled: Boolean) {
+        val name = ComponentName(context, component)
         val state = if (enabled) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
         }
         val packageManager = context.packageManager
-        if (packageManager.getComponentEnabledSetting(component) == state) return
-        packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+        if (packageManager.getComponentEnabledSetting(name) == state) return
+        packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
     }
 }

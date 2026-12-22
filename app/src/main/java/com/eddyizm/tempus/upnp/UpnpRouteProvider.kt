@@ -12,16 +12,21 @@ import androidx.mediarouter.media.MediaRouteProviderDescriptor
 import androidx.mediarouter.media.MediaRouter
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class UpnpRouteProvider(
     context: Context,
-    private val controlPoint: UpnpControlPoint = UpnpControlPoint()
+    private val controlPoint: UpnpControlPoint = UpnpControlPoint(),
+    private val searchesWhenPassive: Boolean = true
 ) : MediaRouteProvider(context) {
 
     // Both name the device, since the framework selects the new route before unselecting the old.
     interface SelectionListener {
         fun onRendererSelected(device: UpnpDevice)
-        fun onRendererUnselected(device: UpnpDevice)
+        fun onRendererUnselected(device: UpnpDevice, reason: Int)
 
         /** False refuses the route, so the system picker does not show a cast nothing plays on. */
         fun acceptsSelection(): Boolean = true
@@ -50,6 +55,7 @@ class UpnpRouteProvider(
     private var request: MediaRouteDiscoveryRequest? = null
 
     @Volatile private var scanning = false
+    private var activeScan = false
     @Volatile private var scanInFlight = false
 
     private val rescan = object : Runnable {
@@ -66,7 +72,7 @@ class UpnpRouteProvider(
                     }
                 }
             }
-            handler.postDelayed(this, SCAN_INTERVAL_MS)
+            handler.postDelayed(this, if (activeScan) ACTIVE_INTERVAL_MS else PASSIVE_INTERVAL_MS)
         }
     }
 
@@ -77,9 +83,10 @@ class UpnpRouteProvider(
         worker.shutdown()
     }
 
-    // Searches only for an active request, which the cast picker and the system output switcher make while they are
-    // open. The media service's passive request only keeps the system asking, and the renderers found last stay
-    // listed meanwhile, so a cast that is running searches for nothing.
+    // Searches for an active request, which the devices sheet and the system output switcher make while they are open.
+    // The media service's request behind the system switcher is passive and only keeps the system asking, so a cast
+    // that is running searches for nothing. Without that switcher only the open sheet asks, passive once
+    // AndroidX ends its active scan after 30 seconds, and the search goes on at a slower pace.
     override fun onDiscoveryRequestChanged(request: MediaRouteDiscoveryRequest?) {
         this.request = request
         applyDiscovery()
@@ -99,15 +106,16 @@ class UpnpRouteProvider(
 
     private fun applyDiscovery() {
         val request = request
-        val wanted = enabled && request?.isActiveScan == true &&
-            request.selector.hasControlCategory(CATEGORY_UPNP)
-        if (wanted == scanning) return
+        val asked = enabled && request?.selector?.hasControlCategory(CATEGORY_UPNP) == true
+        val active = asked && request?.isActiveScan == true
+        val wanted = active || (asked && searchesWhenPassive)
+        if (wanted == scanning && active == activeScan) return
         scanning = wanted
+        activeScan = active
         handler.removeCallbacks(rescan)
         if (wanted) handler.post(rescan)
     }
 
-    /** Published as each round lands, since the picker gives up on a search that shows it nothing. */
     private fun scanOnce() {
         repeat(ROUNDS_PER_SCAN) {
             if (!scanning) return
@@ -115,6 +123,7 @@ class UpnpRouteProvider(
                 controlPoint.discover()
             } catch (e: Exception) {
                 Log.w(TAG, "discovery failed", e)
+                handler.post(::roundLanded)
                 return
             }
 
@@ -125,6 +134,7 @@ class UpnpRouteProvider(
                 }
             }
             if (devices.isNotEmpty()) handler.post { if (enabled) publish() }
+            handler.post(::roundLanded)
         }
     }
 
@@ -134,6 +144,10 @@ class UpnpRouteProvider(
         if (level == null || max <= 0) updated.remove(routeId) else updated[routeId] = Volume(level.coerceIn(0, max), max)
         volumes = updated
         if (enabled && devices.isNotEmpty()) publish()
+    }
+
+    private fun roundLanded() {
+        landed.update { it?.plus(1) }
     }
 
     private fun publish() {
@@ -179,7 +193,7 @@ class UpnpRouteProvider(
             }
 
             override fun onUnselect(reason: Int) {
-                selectionListener?.onRendererUnselected(device)
+                selectionListener?.onRendererUnselected(device, reason)
             }
 
             override fun onSetVolume(volume: Int) {
@@ -201,6 +215,18 @@ class UpnpRouteProvider(
 
         private const val ROUNDS_PER_SCAN = 3
 
-        private val SCAN_INTERVAL_MS = TimeUnit.SECONDS.toMillis(10)
+        private val ACTIVE_INTERVAL_MS = TimeUnit.SECONDS.toMillis(10)
+
+        private val PASSIVE_INTERVAL_MS = TimeUnit.MINUTES.toMillis(2)
+
+        private val landed = MutableStateFlow<Int?>(null)
+
+        /** Search rounds finished since UPnP was turned on, null while it is off. */
+        val roundsLanded: StateFlow<Int?> = landed.asStateFlow()
+
+        /** Called by [UpnpOutput], since the system binds and drops a provider while UPnP stays on. */
+        fun countRounds(on: Boolean) {
+            landed.value = if (on) 0 else null
+        }
     }
 }

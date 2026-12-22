@@ -14,6 +14,7 @@ import com.google.gson.reflect.TypeToken
 object Preferences {
     const val THEME = "theme"
     const val UPNP_ENABLED = "upnp_enabled"
+    const val UPNP_OUTPUT_SWITCHER_ENABLED = "upnp_output_switcher_enabled"
     const val LAN_REMOTE_ENABLED = "lan_remote_enabled"
     const val DARK_THEME_BLACK = "dark_theme_black"
     const val COLOR_ACCENT = "color_accent"
@@ -31,7 +32,7 @@ object Preferences {
     private const val OPEN_SUBSONIC = "open_subsonic"
     private const val OPEN_SUBSONIC_EXTENSIONS = "open_subsonic_extensions"
     private const val LOCAL_ADDRESS = "local_address"
-    private const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
+    const val IN_USE_SERVER_ADDRESS = "in_use_server_address"
     private const val NEXT_SERVER_SWITCH = "next_server_switch"
     private const val PLAYBACK_SPEED = "playback_speed"
     private const val PLAYBACK_SPEED_PITCH = "playback_speed_pitch"
@@ -62,10 +63,12 @@ object Preferences {
     private const val ALBUM_ARTIST_ATTEMPTS = "album_artist_backfill_attempts"
     private const val ALBUM_ARTIST_ATTEMPTS_VERSION = "album_artist_backfill_attempts_version"
     private const val DATA_SAVING_MODE = "data_saving_mode"
+    private const val EXPERIMENTAL_COVER_ART_CACHE = "experimental_cover_art_cache"
     private const val SERVER_UNREACHABLE = "server_unreachable"
     private const val SYNC_STARRED_ARTISTS_FOR_OFFLINE_USE = "sync_starred_artists_for_offline_use"
     private const val SYNC_STARRED_ALBUMS_FOR_OFFLINE_USE = "sync_starred_albums_for_offline_use"
     private const val SYNC_STARRED_TRACKS_FOR_OFFLINE_USE = "sync_starred_tracks_for_offline_use"
+    private const val AUTO_DOWNLOAD_PLAYED_TRACKS = "auto_download_played_tracks"
     private const val QUEUE_SYNCING = "queue_syncing"
     private const val ROUNDED_CORNER = "rounded_corner"
     private const val ROUNDED_CORNER_SIZE = "rounded_corner_size"
@@ -703,6 +706,16 @@ object Preferences {
     }
 
     @JvmStatic
+    fun isExperimentalCoverArtCacheEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(EXPERIMENTAL_COVER_ART_CACHE, false)
+    }
+
+    @JvmStatic
+    fun setExperimentalCoverArtCacheEnabled(enabled: Boolean) {
+        App.getInstance().preferences.edit().putBoolean(EXPERIMENTAL_COVER_ART_CACHE, enabled).apply()
+    }
+
+    @JvmStatic
     fun isStarredArtistsSyncEnabled(): Boolean {
         return App.getInstance().preferences.getBoolean(SYNC_STARRED_ARTISTS_FOR_OFFLINE_USE, false)
     }
@@ -736,6 +749,11 @@ object Preferences {
         App.getInstance().preferences.edit().putBoolean(
                 SYNC_STARRED_TRACKS_FOR_OFFLINE_USE, isStarredSyncEnabled
         ).apply()
+    }
+
+    @JvmStatic
+    fun isAutoDownloadPlayedTracks(): Boolean {
+        return App.getInstance().preferences.getBoolean(AUTO_DOWNLOAD_PLAYED_TRACKS, false)
     }
 
     @JvmStatic
@@ -993,6 +1011,11 @@ object Preferences {
     @JvmStatic
     fun isUpnpEnabled(): Boolean {
         return App.getInstance().preferences.getBoolean(UPNP_ENABLED, false)
+    }
+
+    @JvmStatic
+    fun isUpnpOutputSwitcherEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(UPNP_OUTPUT_SWITCHER_ENABLED, false)
     }
 
     @JvmStatic

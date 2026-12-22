@@ -97,12 +97,19 @@
     <string name="battery_optimization_positive_button">Disable</string>
     <string name="bottom_sheet_generating_instant_mix">Generating instant mix...</string>
     <string name="bottom_sheet_problem_generating_instant_mix">Could not retrieve tracks from subsonic server.</string>
+    <string name="clear_cover_art_cache_dialog_negative_button">Cancel</string>
+    <string name="clear_cover_art_cache_dialog_positive_button">Clear</string>
+    <string name="clear_cover_art_cache_dialog_title">Clear cover art cache</string>
+    <string name="clear_cover_art_cache_option_glide">Legacy Glide image cache</string>
+    <string name="clear_cover_art_cache_option_pinned">Pinned (offline download) cover art</string>
+    <string name="clear_cover_art_cache_option_unpinned">Unpinned experimental cover art</string>
     <string name="connection_alert_dialog_negative_button">Cancel</string>
     <string name="connection_alert_dialog_neutral_button">Enable data saver</string>
     <string name="connection_alert_dialog_positive_button">OK</string>
     <string name="connection_alert_dialog_summary">Access to the Subsonic server on connections other than Wi-Fi has been restricted. To prevent this alert dialog from reappearing, disable the connection check in the app settings.</string>
     <string name="connection_alert_dialog_title">Wi-Fi not connected</string>
     <string name="content_description_shuffle_button">Shuffle</string>
+    <string name="content_description_add_to_queue_button">Add to queue</string>
     <string name="content_description_more_options">More options</string>
     <string name="delete_download_storage_dialog_negative_button">Cancel</string>
     <string name="delete_download_storage_dialog_positive_button">Continue</string>
@@ -240,6 +247,8 @@
     <string name="home_option_reorganize">Reorganize</string>
     <string name="label_dot_separator" translatable="false">•</string>
     <string name="label_placeholder" translatable="false">--</string>
+    <string name="library_title_all_songs">All songs</string>
+    <string name="library_title_all_songs_open">Browse every song on this server</string>
     <string name="library_title_album">Albums</string>
     <string name="library_title_album_see_all_button">See all</string>
     <string name="library_title_artist">Artists</string>
@@ -253,7 +262,6 @@
     <string name="login_empty">No server added</string>
     <string name="login_title">Subsonic servers</string>
     <string name="login_title_expanded">Subsonic servers</string>
-    <string name="media_route_menu_title">Cast</string>
     <string name="menu_login_button">Login</string>
     <string name="menu_add_to_playlist_button">Add to playlist</string>
     <string name="playlist_added_to_queue">Playlist added to queue</string>
@@ -281,6 +289,7 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="menu_settings_button">Settings</string>
     <string name="menu_sort_artist">Artist</string>
+    <string name="menu_sort_album">Album</string>
     <string name="menu_sort_name">Name</string>
     <string name="menu_sort_random">Random</string>
     <string name="menu_sort_album_count">Album Count</string>
@@ -501,6 +510,11 @@
     <string name="settings_precache_tracks_summary">Fully cache the next tracks of the queue in the background, so skips start instantly and playback survives short signal drops</string>
     <string name="settings_precache_wifi_only">Pre-cache on Wi-Fi only</string>
     <string name="settings_precache_wifi_only_summary">Pause pre-caching while on a metered connection</string>
+    <string name="settings_experimental_cover_art_cache_title">Persistent cover art cache [Experimental]</string>
+    <string name="settings_experimental_cover_art_cache_summary">Save cover art as local files, keyed by album. Artwork stays available offline after downloading tracks.</string>
+    <string name="settings_clear_cover_art_cache_title">Clear cover art cache</string>
+    <string name="settings_clear_cover_art_cache_summary">Remove cached cover art files</string>
+    <string name="settings_clear_cover_art_cache_summary_stats">Unpinned: %1$s · Pinned: %2$s · Glide: %3$s</string>
     <string name="settings_system_equalizer_summary">Adjust audio settings</string>
     <string name="settings_system_equalizer_title">System equalizer</string>
     <string name="settings_github_link">https://github.com/eddyizm/tempus</string>
@@ -601,6 +615,8 @@
     <string name="settings_sync_starred_albums_for_offline_use_title">Sync starred albums for offline use</string>
     <string name="settings_sync_starred_tracks_for_offline_use_summary">If enabled, starred tracks will be downloaded for offline use.</string>
     <string name="settings_sync_starred_tracks_for_offline_use_title">Sync starred tracks for offline use</string>
+    <string name="settings_auto_download_played_tracks_title">Auto-download played tracks</string>
+    <string name="settings_auto_download_played_tracks_summary">Automatically save played songs for offline playback using current streaming quality settings (download quality settings are ignored to avoid extra data usage).</string>
     <string name="settings_permissions">Permissions</string>
     <string name="settings_backups">Backups</string>
     <string name="settings_export_title">Export settings</string>
@@ -612,8 +628,10 @@
     <string name="settings_imported">Imported %d settings</string>
     <string name="settings_import_invalid">Not a Tempus settings file</string>
     <string name="settings_network_playback_title">Network playback</string>
+    <string name="settings_upnp_output_switcher_title">Show in Android\'s output switcher</string>
+    <string name="settings_upnp_output_switcher_summary">Also list the renderers in the output switcher on Android\'s media player. On phones with Google Play services, Google then searches for cast devices whenever Tempus is opened. Restart the app for it to take effect.</string>
     <string name="settings_upnp_title">UPnP / DLNA renderers</string>
-    <string name="settings_upnp_summary">Find and play to UPnP and DLNA renderers on your network. Searches only while the cast picker is open.</string>
+    <string name="settings_upnp_summary">Find and play to UPnP and DLNA renderers on your network. Searches only while Devices is open.</string>
     <string name="settings_lan_remote_summary">Control Tempus on another device, or let one control this device. Listens only while the receiver is on, and searches only when you look for devices.</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_dark_theme_style">Dark theme style</string>
@@ -695,6 +713,9 @@
     <string name="song_bottom_sheet_undo">Undo</string>
     <string name="song_bottom_sheet_undo_failure">Failed to put the song back</string>
     <string name="song_bottom_sheet_share">Share</string>
+    <string name="song_list_page_added_to_queue">Added to queue</string>
+    <string name="song_list_page_all">All songs</string>
+    <string name="song_list_page_all_empty">No songs found. Your server may not support listing every song with an empty search.</string>
     <string name="song_list_page_downloaded">Downloaded</string>
     <string name="song_list_page_most_played">Most played tracks</string>
     <string name="song_list_page_recently_added">Recently added tracks</string>
@@ -806,6 +827,7 @@
     <string name="search_all_songs">all %1$s songs</string>
     <string name="search_all_songs_play">Play %1$s</string>
 
+    <string name="nav_drawer_all_songs">All songs</string>
     <string name="nav_drawer_index">Index</string>
 
     <!-- Sleep timer -->
@@ -906,6 +928,10 @@
     <string name="la_server_switch_plaintext_password">Plaintext passowrd (legacy servers)</string>
     <string name="la_server_switch_local_url">Set a local URL</string>
     <string name="la_server_switch_cert">Client certificate (mTLS)</string>
+    <string name="la_server_information_title">Server information</string>
+    <string name="la_server_address_in_use">In use</string>
+    <string name="la_server_information_unavailable">Not available</string>
+    <string name="la_server_information_not_configured">Not configured</string>
     <string name="la_server_switch_headers">Custom HTTP headers</string>
     <string name="la_server_field_server_headers">One per line, e.g. CF-Access-Client-Id: value</string>
     <string name="error_custom_headers_invalid">Invalid header on line %1$s. Use Name: Value</string>

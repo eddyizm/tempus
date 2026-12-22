@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
 
+import com.eddyizm.tempus.subsonic.models.Child;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -141,6 +143,21 @@ public class MusicUtilTest {
         assertNull(MusicUtil.sourceSuffix(extrasWith(null, null)));
     }
 
+    // Transcode formats keep the types downloads already store; container suffixes are added.
+    @Test
+    public void audioMimeTypeForFormat_mapsFormatsAndContainers() {
+        assertEquals("audio/opus", MusicUtil.audioMimeTypeForFormat("opus"));
+        assertEquals("audio/aac", MusicUtil.audioMimeTypeForFormat("aac"));
+        assertEquals("audio/mpeg", MusicUtil.audioMimeTypeForFormat("mp3"));
+        assertEquals("audio/flac", MusicUtil.audioMimeTypeForFormat("flac"));
+        assertEquals("audio/mp4", MusicUtil.audioMimeTypeForFormat("m4a"));
+        assertEquals("audio/ogg", MusicUtil.audioMimeTypeForFormat("ogg"));
+        assertEquals("audio/wav", MusicUtil.audioMimeTypeForFormat("wav"));
+        assertEquals("audio/webm", MusicUtil.audioMimeTypeForFormat("webm"));
+        assertNull(MusicUtil.audioMimeTypeForFormat("raw"));
+        assertNull(MusicUtil.audioMimeTypeForFormat(null));
+    }
+
     @Test
     public void applyTranscodeMetadataFromUri_extractsFormatAndBitrate() {
         com.eddyizm.tempus.model.Download download = new com.eddyizm.tempus.model.Download(new com.eddyizm.tempus.subsonic.models.Child("song-1"));
@@ -201,5 +218,57 @@ public class MusicUtilTest {
         assertEquals("flac", download.getSuffix());
 
         MusicUtil.applyTranscodeMetadataFromUri(null, "https://subsonic.example.com/rest/stream?format=opus");
+    }
+
+    @Test
+    public void songArtistSubtitle_hidesArtistMatchingAlbumArtist() {
+        Child song = new Child("song-1");
+        song.setArtist("  Varied Artists  ");
+        song.setAlbumArtist("VARIED ARTISTS");
+
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_showsDifferentArtistTrimmed() {
+        Child song = new Child("song-1");
+        song.setArtist("  Guest Artist  ");
+        song.setAlbumArtist("Album Artist");
+
+        assertEquals("Guest Artist", MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_showsArtistWhenAlbumArtistMissingOrBlank() {
+        Child song = new Child("song-1");
+        song.setArtist("Solo Artist");
+
+        assertEquals("Solo Artist", MusicUtil.getSongArtistSubtitle(song));
+
+        song.setAlbumArtist("   ");
+        assertEquals("Solo Artist", MusicUtil.getSongArtistSubtitle(song));
+    }
+
+    @Test
+    public void songArtistSubtitle_hidesMissingArtist() {
+        Child song = new Child("song-1");
+        song.setAlbumArtist("Album Artist");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        song.setArtist("   ");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        assertNull(MusicUtil.getSongArtistSubtitle(null));
+    }
+
+    @Test
+    public void songArtistSubtitle_comparesWholeMultiArtistString() {
+        Child song = new Child("song-1");
+        song.setArtist("Artist A; Artist B");
+        song.setAlbumArtist("ARTIST A; ARTIST B");
+        assertNull(MusicUtil.getSongArtistSubtitle(song));
+
+        song.setAlbumArtist("Artist A");
+        assertEquals("Artist A; Artist B", MusicUtil.getSongArtistSubtitle(song));
     }
 }

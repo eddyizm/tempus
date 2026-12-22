@@ -22,6 +22,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
+import com.eddyizm.tempus.car.CarQueue
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.ResponseStatus
 import com.eddyizm.tempus.util.Constants
@@ -30,6 +31,7 @@ import com.eddyizm.tempus.util.FavoriteRegistry
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import retrofit2.Call
 import retrofit2.Callback
@@ -218,6 +220,8 @@ open class BaseSessionCallback(
             .remove(Player.COMMAND_GET_TIMELINE)
             .build()
 
+    val carQueue = CarQueue(mediaNotificationSessionCommands, legacyPlayerCommands)
+
     // ─────────────────────────────────────────────────────────────
     // onConnect
     // ─────────────────────────────────────────────────────────────
@@ -239,9 +243,9 @@ open class BaseSessionCallback(
         controller: MediaSession.ControllerInfo
     ): MediaSession.ConnectionResult {
         val playerCommands =
-            if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
-                || session.isMediaNotificationController(controller)
-            ) {
+            if (session.isMediaNotificationController(controller)) {
+                carQueue.connectNotificationController(session)
+            } else if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
                 legacyPlayerCommands
             } else {
                 MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
@@ -524,7 +528,7 @@ open class BaseSessionCallback(
 
     // ─────────────────────────────────────────────────────────────
     // Playback resumption: a Play from a headset, the car or the system's media controls
-    // while the queue is empty, mostly after Android stopped the app (MediaButtonReceiver).
+    // while the queue is empty, mostly after Android stopped the app (ResumeButtonReceiver).
     // ─────────────────────────────────────────────────────────────
 
     override fun onPlaybackResumption(
@@ -532,25 +536,14 @@ open class BaseSessionCallback(
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-        // Off the main thread, since loading the saved queue waits for the server and looks up every song.
-        Thread {
-            try {
-                val stored = service.loadStoredQueue()
-                if (stored == null) {
-                    future.setException(IllegalStateException("No saved queue to resume"))
-                } else {
-                    future.set(
-                        MediaSession.MediaItemsWithStartPosition(
-                            stored.items, stored.startIndex, stored.startPositionMs
-                        )
-                    )
-                }
-            } catch (e: Exception) {
-                future.setException(e)
-            }
-        }.start()
-        return future
+        return Futures.transform(
+            service.loadStoredQueue(),
+            { stored ->
+                checkNotNull(stored) { "No saved queue to resume" }
+                MediaSession.MediaItemsWithStartPosition(stored.items, stored.startIndex, stored.startPositionMs)
+            },
+            MoreExecutors.directExecutor()
+        )
     }
 
     // ─────────────────────────────────────────────────────────────

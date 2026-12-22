@@ -4,7 +4,7 @@ package com.eddyizm.tempus.upnp
  * Whether playback carries on when it comes back from a renderer.
  *
  * Picking the phone or a Bluetooth device in the system output switcher is a switch, and the music keeps
- * playing there. Stopping the cast, in that switcher or in the app's cast dialog, pauses, as when Bluetooth
+ * playing there. Stopping the cast, in that switcher or in the app's devices sheet, pauses, as when Bluetooth
  * headphones drop. The route provider hears that the renderer was left and the app's MediaRouter hears why,
  * in no fixed order, so whichever comes second decides. Both run on the main thread.
  */

@@ -9,9 +9,9 @@ import com.eddyizm.tempus.util.Preferences
 /**
  * Offers the renderers as a service, so the system lists them in its output switcher (Android 11 and up,
  * through MediaTransferReceiver), and the app's own MediaRouter reaches them through the system there.
- * Enabled only while UPnP is on, see [UpnpRouteServices].
+ * Enabled only while UPnP and the output switcher setting are on, see [UpnpRouteServices].
  */
-open class UpnpRouteProviderService : MediaRouteProviderService() {
+class UpnpRouteProviderService : MediaRouteProviderService() {
 
     private var provider: UpnpRouteProvider? = null
 
@@ -21,7 +21,7 @@ open class UpnpRouteProviderService : MediaRouteProviderService() {
     }
 
     override fun onCreateMediaRouteProvider(): MediaRouteProvider {
-        val provider = UpnpRouteProvider(this, UpnpRoutes.controlPoint)
+        val provider = UpnpRouteProvider(this, UpnpRoutes.controlPoint, searchesWhenPassive = false)
         provider.selectionListener = UpnpRoutes
         provider.setEnabled(Preferences.isUpnpEnabled())
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
@@ -33,7 +33,10 @@ open class UpnpRouteProviderService : MediaRouteProviderService() {
     override fun onDestroy() {
         App.getInstance().preferences.unregisterOnSharedPreferenceChangeListener(upnpSwitchListener)
         provider?.let {
-            if (UpnpRoutes.provider === it) UpnpRoutes.provider = null
+            if (UpnpRoutes.provider === it) {
+                UpnpRoutes.provider = null
+                UpnpRoutes.onProviderGone()
+            }
             it.selectionListener = null
             it.release()
         }
@@ -41,9 +44,3 @@ open class UpnpRouteProviderService : MediaRouteProviderService() {
         super.onDestroy()
     }
 }
-
-/**
- * The same provider for the app's own MediaRouter below Android 11, which has no output switcher to offer it to.
- * Not exported, so other apps cannot bind it and start a search.
- */
-class UpnpLocalRouteProviderService : UpnpRouteProviderService()

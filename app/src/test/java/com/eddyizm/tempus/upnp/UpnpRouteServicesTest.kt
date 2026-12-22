@@ -1,25 +1,25 @@
 package com.eddyizm.tempus.upnp
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpnpRouteServicesTest {
 
     @Test
-    fun upnpOffRunsNeither() {
-        assertEquals(UpnpRouteServices.Wanted(system = false, local = false), UpnpRouteServices.wanted(false, 36))
-        assertEquals(UpnpRouteServices.Wanted(system = false, local = false), UpnpRouteServices.wanted(false, 29))
+    fun bothSwitchesOnOffersTheRenderersThroughTheSystem() {
+        assertTrue(UpnpRouteServices.wanted(upnpEnabled = true, switcherEnabled = true, sdkInt = 30))
+        assertTrue(UpnpRouteServices.wanted(upnpEnabled = true, switcherEnabled = true, sdkInt = 36))
     }
 
     @Test
-    fun android11AndUpUsesTheSystemOne() {
-        assertEquals(UpnpRouteServices.Wanted(system = true, local = false), UpnpRouteServices.wanted(true, 30))
-        assertEquals(UpnpRouteServices.Wanted(system = true, local = false), UpnpRouteServices.wanted(true, 36))
+    fun eitherSwitchOffKeepsThemInTheApp() {
+        assertFalse(UpnpRouteServices.wanted(upnpEnabled = true, switcherEnabled = false, sdkInt = 36))
+        assertFalse(UpnpRouteServices.wanted(upnpEnabled = false, switcherEnabled = true, sdkInt = 36))
     }
 
     @Test
-    fun olderVersionsUseTheLocalOne() {
-        assertEquals(UpnpRouteServices.Wanted(system = false, local = true), UpnpRouteServices.wanted(true, 29))
-        assertEquals(UpnpRouteServices.Wanted(system = false, local = true), UpnpRouteServices.wanted(true, 24))
+    fun belowAndroid11ThereIsNoSwitcher() {
+        assertFalse(UpnpRouteServices.wanted(upnpEnabled = true, switcherEnabled = true, sdkInt = 29))
     }
 }

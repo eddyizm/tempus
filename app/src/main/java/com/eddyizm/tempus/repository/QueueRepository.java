@@ -13,6 +13,7 @@ import com.eddyizm.tempus.App;
 import com.eddyizm.tempus.database.AppDatabase;
 import com.eddyizm.tempus.database.dao.QueueDao;
 import com.eddyizm.tempus.model.Queue;
+import com.eddyizm.tempus.subsonic.api.bookmarks.BookmarksClient;
 import com.eddyizm.tempus.subsonic.base.ApiResponse;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.Bookmark;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import retrofit2.Call;
@@ -34,6 +36,7 @@ import retrofit2.Response;
 public class QueueRepository {
     private static final String TAG = "QueueRepository";
     private static final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
+    private static final AtomicLong latestSave = new AtomicLong();
 
     private final QueueDao queueDao = AppDatabase.getInstance().queueDao();
 
@@ -98,14 +101,17 @@ public class QueueRepository {
     public void savePlayQueue(List<String> ids, String current, long position) {
         Log.d(TAG, "Saving play queue to server - Items: " + ids.size() + ", Current: " + current);
 
-        App.getSubsonicClientInstance(false)
-                .getBookmarksClient()
-                .savePlayQueue(ids, current, position)
+        long save = latestSave.incrementAndGet();
+        BookmarksClient bookmarksClient = App.getSubsonicClientInstance(false).getBookmarksClient();
+        bookmarksClient.savePlayQueue(ids, current, position)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (response.isSuccessful()) {
                             Log.d(TAG, "Play queue saved successfully");
+                        } else if ("POST".equals(call.request().method()) && save == latestSave.get()) {
+                            Log.d(TAG, "Play queue POST failed with code " + response.code() + ", saving with GET");
+                            bookmarksClient.savePlayQueueGet(ids, current, position).enqueue(this);
                         } else {
                             Log.d(TAG, "Play queue save failed with code: " + response.code());
                         }
@@ -113,7 +119,12 @@ public class QueueRepository {
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        Log.e(TAG, "Play queue save failed", t);
+                        if ("POST".equals(call.request().method()) && save == latestSave.get()) {
+                            Log.w(TAG, "Play queue POST failed, saving with GET", t);
+                            bookmarksClient.savePlayQueueGet(ids, current, position).enqueue(this);
+                        } else {
+                            Log.e(TAG, "Play queue save failed", t);
+                        }
                     }
                 });
     }

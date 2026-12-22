@@ -5,14 +5,14 @@ import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Binder
-import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
@@ -34,33 +34,32 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.equalizer.BuiltinBackend
+import com.eddyizm.tempus.car.CarConnectionWatcher
+import com.eddyizm.tempus.car.CarQueue
 import com.eddyizm.tempus.equalizer.EqualizerBackend
 import com.eddyizm.tempus.equalizer.EqualizerManager
 import com.eddyizm.tempus.equalizer.ExternalBackend
 import com.eddyizm.tempus.equalizer.DefaultBackend
 import com.eddyizm.tempus.equalizer.ParametricBackend
 import com.eddyizm.tempus.equalizer.ParametricEqAudioProcessor
-import androidx.mediarouter.media.MediaRouteSelector
-import androidx.mediarouter.media.MediaRouter
-import androidx.mediarouter.media.MediaRouterParams
+import com.eddyizm.tempus.output.OutputManager
+import com.eddyizm.tempus.output.PlaybackOutput
 import com.eddyizm.tempus.repository.QueueRepository
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.NowPlayingEntry
 import com.eddyizm.tempus.subsonic.utils.CacheUtil
-import com.eddyizm.tempus.upnp.UpnpDevice
-import com.eddyizm.tempus.upnp.UpnpHandback
-import com.eddyizm.tempus.upnp.UpnpPlayer
-import com.eddyizm.tempus.upnp.UpnpRouteProvider
-import com.eddyizm.tempus.upnp.UpnpRoutes
-import com.eddyizm.tempus.upnp.UpnpRoutesGate
-import com.eddyizm.tempus.upnp.UpnpSwitchWatcher
+import com.eddyizm.tempus.upnp.UpnpOutput
 import com.eddyizm.tempus.ui.activity.MainActivity
 import com.eddyizm.tempus.util.*
 import com.eddyizm.tempus.util.SleepTimerManager
+import com.eddyizm.tempus.widget.WidgetPartialUpdater
+import com.eddyizm.tempus.widget.WidgetRefresh
+import com.eddyizm.tempus.widget.WidgetState
 import com.eddyizm.tempus.widget.WidgetUpdateManager
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import java.net.HttpURLConnection
 import java.net.URL
@@ -89,14 +88,17 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     protected lateinit var exoplayer: ExoPlayer
     protected lateinit var mediaLibrarySession: MediaLibrarySession
     protected var sessionCallback: MediaLibrarySession.Callback? = null
-    private var upnpRoutesActive = false
-    private var upnpPlayer: UpnpPlayer? = null
+    private var carQueue: CarQueue? = null
+    private var carConnectionWatcher: CarConnectionWatcher? = null
     private lateinit var bitmapLoader: SyncBitmapLoader
     private lateinit var networkCallback: CustomNetworkCallback
     private lateinit var equalizerManager: EqualizerManager
+    private lateinit var outputManager: OutputManager
     private val parametricEqProcessor = ParametricEqAudioProcessor()
     private val widgetUpdateHandler = Handler(Looper.getMainLooper())
     private var widgetUpdateScheduled = false
+    private var lastWidgetFullUpdateAt = 0L
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     // Set in onDestroy. restorePlayerFromQueue maps the saved queue on a background thread and
     // posts the player calls back to this handler; if the service is destroyed mid map (the app
     // swiped away during launch), that post must not touch the now released player.
@@ -117,7 +119,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 lastResumeSaveAt = now
                 MediaManager.setResumePoint(player.currentMediaItem, player.currentPosition)
             }
-            updateWidget(player)
+            tickWidget(player, now)
             widgetUpdateHandler.postDelayed(this, WIDGET_UPDATE_INTERVAL_MS)
         }
     }
@@ -154,7 +156,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         initializeMediaLibrarySession(exoplayer)
         initializePlayerListener(exoplayer)
         initializeSleepTimer()
-        setPlayer(null, exoplayer)
     }
 
     open fun getMediaLibrarySessionCallback(): MediaLibrarySession.Callback {
@@ -291,23 +292,21 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
         // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
         // large saved queue froze the UI on launch (#600).
-        Thread {
-            val stored = loadStoredQueue() ?: return@Thread
-
-            widgetUpdateHandler.post {
-                // onDestroy may have released the player while this queue was still mapping, and
-                // the mediaItemCount check below cannot detect a released player, so bail first.
-                if (serviceDestroyed) return@post
-                if (player.mediaItemCount > 0) return@post
-                if (stored.serverAddress != Preferences.getInUseServerAddress()) {
-                    restorePlayerFromQueue(player)
-                    return@post
-                }
-                player.setMediaItems(stored.items, stored.startIndex, stored.startPositionMs)
-                player.prepare()
-                updateWidget(player)
+        val load = loadStoredQueue()
+        load.addListener({
+            // onDestroy may have released the player while this queue was still mapping, and
+            // the mediaItemCount check below cannot detect a released player, so bail first.
+            if (serviceDestroyed) return@addListener
+            if (player.mediaItemCount > 0) return@addListener
+            val stored = load.get() ?: return@addListener
+            if (stored.serverAddress != Preferences.getInUseServerAddress()) {
+                restorePlayerFromQueue(player)
+                return@addListener
             }
-        }.start()
+            player.setMediaItems(stored.items, stored.startIndex, stored.startPositionMs)
+            player.prepare()
+            updateWidget(player)
+        }, { widgetUpdateHandler.post(it) })
     }
 
     class StoredQueue(
@@ -317,11 +316,29 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         val serverAddress: String?
     )
 
+    private var storedQueueLoad: ListenableFuture<StoredQueue?>? = null
+
     /**
-     * The saved queue at the song and position last played, or null when there is none. Blocks: waits for the server
-     * pings, so the songs' addresses point at the server in use, and looks each song up. Never on the main thread.
+     * The saved queue at the song and position last played, or null when there is none. Main thread. A Play that
+     * starts the service asks for it while the service is already restoring it, so both share one load.
      */
-    fun loadStoredQueue(): StoredQueue? {
+    fun loadStoredQueue(): ListenableFuture<StoredQueue?> {
+        storedQueueLoad?.takeUnless { it.isDone }?.let { return it }
+        val load = SettableFuture.create<StoredQueue?>()
+        storedQueueLoad = load
+        Thread {
+            try {
+                load.set(readStoredQueue())
+            } catch (e: Exception) {
+                Log.e(TAG, "Loading the saved queue failed", e)
+                load.set(null)
+            }
+        }.start()
+        return load
+    }
+
+    // Waits for the server pings, so the songs' addresses point at the server in use.
+    private fun readStoredQueue(): StoredQueue? {
         while (ConnectionUtil.pingsOutstanding()) {
             if (serviceDestroyed) return null
             Thread.sleep(25)
@@ -644,6 +661,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     if (player.mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(player.currentMediaItem, true)
                         MediaManager.saveChronology(player.currentMediaItem)
+                        promotePlayedTrack(player.currentMediaItem, "queue_ended")
                     }
                     // Last track played to completion - drop it from Continue listening.
                     MediaManager.deleteResumePoint(player.currentMediaItem)
@@ -659,7 +677,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             ) {
                 Log.d(TAG, "onPositionDiscontinuity reason=$reason old=${oldPosition.mediaItemIndex} new=${newPosition.mediaItemIndex}")
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) scheduleQueueSync()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    scheduleQueueSync()
+                    updateWidgetTiming(player)
+                }
                 // Close the old track's session whenever playback leaves it, including repeat-one
                 // restarts and a cleared queue; a seek within the track moves the server's position.
                 val oldItem = oldPosition.mediaItem
@@ -702,6 +723,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     if (oldPosition.mediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(oldPosition.mediaItem, true)
                         MediaManager.saveChronology(oldPosition.mediaItem)
+                        promotePlayedTrack(oldPosition.mediaItem, "auto_transition")
                     }
                     // The old track played to completion - drop it from Continue listening.
                     MediaManager.deleteResumePoint(oldPosition.mediaItem)
@@ -716,6 +738,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                         if (MediaManager.meetsScrobbleThreshold(oldPosition.positionMs, durationMs)) {
                             MediaManager.scrobble(oldPosition.mediaItem, true)
                             MediaManager.saveChronology(oldPosition.mediaItem)
+                            promotePlayedTrack(oldPosition.mediaItem, "cross_track_seek_after_scrobble_threshold")
                         }
                     }
                 }
@@ -723,10 +746,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 Preferences.setShuffleModeEnabled(shuffleModeEnabled)
+                updateWidgetSecondaryControls(player)
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
                 Preferences.setRepeatMode(repeatMode)
+                updateWidgetSecondaryControls(player)
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -797,6 +822,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         MediaManager.reportPlayback(item, NowPlayingEntry.STATE_STOPPED, positionMs, rate)
     }
 
+    private fun promotePlayedTrack(item: MediaItem?, trigger: String) {
+        if (item == null) return
+        val child = MappingUtil.mapToChild(item)
+        val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
+        AutoDownloadPromoter.promoteIfEligible(this, child, uri, trigger)
+    }
+
     // -------------------------------------------------------------------------
     // Sleep timer
     // -------------------------------------------------------------------------
@@ -840,157 +872,26 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }
     }
 
-    fun setPlayer(oldPlayer: Player?, newPlayer: Player) {
-        if (oldPlayer === newPlayer) return
-        if (oldPlayer != null) {
-            val currentQueue = getQueueFromPlayer(oldPlayer)
-            val currentIndex = oldPlayer.currentMediaItemIndex
-            val currentPosition = oldPlayer.currentPosition
-            val isPlaying = oldPlayer.playWhenReady
-            oldPlayer.stop()
-            val repeatFrom = if (oldPlayer.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE)) oldPlayer else exoplayer
-            if (oldPlayer is UpnpPlayer || newPlayer is UpnpPlayer) newPlayer.repeatMode = repeatFrom.repeatMode
-            newPlayer.setMediaItems(currentQueue, currentIndex, currentPosition)
-            newPlayer.playWhenReady = isPlaying
-            newPlayer.prepare()
-        }
-        mediaLibrarySession.player = newPlayer
-        (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(oldPlayer, newPlayer)
-    }
+    open fun buildOutputs(): List<PlaybackOutput> = listOf(UpnpOutput(this, ::initializePlayerListener))
 
-    /** Moves playback onto a renderer picked in the app or in the system output switcher, as Cast does. */
-    private val upnpPlayback = object : UpnpRouteProvider.SelectionListener {
-        override fun onRendererSelected(device: UpnpDevice) {
-            val previous = upnpPlayer
-            val player = UpnpPlayer(UpnpRoutes.controlPoint, device, mainLooper, context = this@BaseMediaService)
-            upnpPlayer = player
-            initializePlayerListener(player)
-            player.addListener(upnpVolumeReporter)
-            setPlayer(mediaLibrarySession.player, player)
-            // The unselect that follows names the old renderer, so it is released here.
-            previous?.release()
-        }
-
-        override fun onRendererUnselected(device: UpnpDevice) {
-            val player = upnpPlayer ?: return
-            if (player.device != device) return
-            upnpPlayer = null
-            UpnpRoutes.reportVolume(device, null, 0)
-            val wasPlaying = player.playWhenReady
-            setPlayer(player, exoplayer)
-            // Paused unless the phone or Bluetooth was picked, so stopping the cast does not start the phone's speaker.
-            exoplayer.playWhenReady = upnpHandback.rendererLeft(wasPlaying, SystemClock.elapsedRealtime())
-            player.release()
-        }
-
-        override fun onVolumeRequested(device: UpnpDevice, volume: Int) {
-            upnpPlayer?.takeIf { it.device == device }?.setDeviceVolume(volume, 0)
-        }
-
-        override fun onVolumeAdjusted(device: UpnpDevice, delta: Int) {
-            val player = upnpPlayer?.takeIf { it.device == device } ?: return
-            if (player.isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)) {
-                player.setDeviceVolume(player.deviceVolume + delta, 0)
-            }
-        }
-    }
-
-    // Unknown until the renderer's events settle, then the system switcher's slider follows the renderer.
-    private val upnpVolumeReporter = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) {
-            if (!events.containsAny(
-                    Player.EVENT_DEVICE_VOLUME_CHANGED,
-                    Player.EVENT_DEVICE_INFO_CHANGED,
-                    Player.EVENT_AVAILABLE_COMMANDS_CHANGED
-                )
-            ) return
-            val upnp = player as? UpnpPlayer ?: return
-            if (upnp !== upnpPlayer) return
-            val known = upnp.isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)
-            UpnpRoutes.reportVolume(upnp.device, if (known) upnp.deviceVolume else null, upnp.deviceInfo.maxVolume)
-        }
-    }
-
-    private val upnpHandback = UpnpHandback()
-
-    // The output switcher only exists from Android 11, and so does the transfer it reports a switch with.
-    private val upnpSwitchWatcher: UpnpSwitchWatcher? by lazy {
-        if (Build.VERSION.SDK_INT >= 30) UpnpSwitchWatcher(this) { onUpnpSwitchedAway() } else null
-    }
-
-    private fun onUpnpSwitchedAway() {
-        if (upnpHandback.switchedAway(SystemClock.elapsedRealtime()) && mediaLibrarySession.player === exoplayer) {
-            exoplayer.play()
-        }
-    }
-
-    // Registers the app's interest in UPnP routes with the system, which lists in its output switcher only
-    // routes an app asked for. Passive, so it only keeps the request alive while no route button is on screen.
-    private val upnpRouteInterest = object : MediaRouter.Callback() {}
-
-    private fun initializeUpnpRoutes() {
-        UpnpRoutes.playback = upnpPlayback
-        val router = MediaRouter.getInstance(this)
-        // Tells the system the app can take playback back to the phone or Bluetooth, so picking one in the output
-        // switcher is a transfer and not the end of the cast. The Cast SDK sets this too, the degoogled build has none.
-        val params = router.routerParams
-        if (params?.isTransferToLocalEnabled != true) {
-            router.routerParams = (params?.let { MediaRouterParams.Builder(it) } ?: MediaRouterParams.Builder())
-                .setTransferToLocalEnabled(true)
-                .build()
-        }
-        router.addCallback(
-            MediaRouteSelector.Builder().addControlCategory(UpnpRouteProvider.CATEGORY_UPNP).build(),
-            upnpRouteInterest
-        )
-        if (Build.VERSION.SDK_INT >= 30) upnpSwitchWatcher?.start()
-        upnpRoutesActive = true
-    }
-
-    // The UPnP switch is read at start and on every change, so turning it off takes effect without a restart.
-    private val upnpSwitchListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == Preferences.UPNP_ENABLED) applyUpnpSwitch()
-    }
-
-    private fun applyUpnpSwitch() {
-        when (UpnpRoutesGate.change(Preferences.isUpnpEnabled(), upnpRoutesActive)) {
-            UpnpRoutesGate.Change.REGISTER -> initializeUpnpRoutes()
-            UpnpRoutesGate.Change.RELEASE -> {
-                // Bring playback home first, or the renderer keeps playing with nothing left to control it.
-                // Paused there, since a settings switch should not start the phone's speaker by itself.
-                upnpPlayer?.let {
-                    setPlayer(it, exoplayer)
-                    exoplayer.playWhenReady = false
+    private fun initializeOutputs() {
+        outputManager = OutputManager(exoplayer, object : OutputManager.Session {
+            override var player: Player
+                get() = mediaLibrarySession.player
+                set(value) {
+                    carQueue?.follow(value)
+                    mediaLibrarySession.player = value
                 }
-                releaseUpnpRoutes()
-            }
-            UpnpRoutesGate.Change.NONE -> Unit
-        }
-    }
 
-    private fun releaseUpnpRoutes() {
-        if (upnpRoutesActive) {
-            if (UpnpRoutes.playback === upnpPlayback) UpnpRoutes.playback = null
-            val router = MediaRouter.getInstance(this)
-            router.removeCallback(upnpRouteInterest)
-            if (Build.VERSION.SDK_INT >= 30) upnpSwitchWatcher?.stop()
-            // Ends the system's session too, or its switcher keeps naming the renderer as the output.
-            if (router.selectedRoute.supportsControlCategory(UpnpRouteProvider.CATEGORY_UPNP)) {
-                router.unselect(MediaRouter.UNSELECT_REASON_STOPPED)
+            override fun onPlayerChanged(oldPlayer: Player, newPlayer: Player) {
+                (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(oldPlayer, newPlayer)
             }
-        }
-        upnpRoutesActive = false
-        // Left playing on the renderer otherwise, with nothing left to control it.
-        upnpPlayer?.release()
-        upnpPlayer = null
+        })
+        buildOutputs().forEach(outputManager::register)
     }
 
     open fun releasePlayers() {
         exoplayer.release()
-    }
-
-    fun getQueueFromPlayer(player: Player): List<MediaItem> {
-        return (0..player.mediaItemCount - 1).map(player::getMediaItemAt)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -1009,17 +910,29 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     override fun onCreate() {
         super.onCreate()
+        WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()
+        carConnectionWatcher = CarConnectionWatcher(this) { connected ->
+            carQueue?.setCarConnected(connected)
+        }.also { it.start() }
         initializeEqualizer()
         initializeNetworkListener()
-        applyUpnpSwitch()
-        App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
+        initializeOutputs()
         restorePlayerFromQueue(mediaLibrarySession.player)
     }
 
     override fun onGetSession(controllerInfo: ControllerInfo): MediaLibrarySession {
         return mediaLibrarySession
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        when (WidgetPartialUpdater.refreshAfterConfigurationChange(this, newConfig)) {
+            WidgetRefresh.FULL -> updateWidget(mediaLibrarySession.player)
+            WidgetRefresh.SECONDARY_CONTROLS -> updateWidgetSecondaryControls(mediaLibrarySession.player)
+            WidgetRefresh.NONE -> Unit
+        }
     }
 
     override fun onDestroy() {
@@ -1031,6 +944,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
         FavoriteRegistry.onChange = null
+        carConnectionWatcher?.release()
         releaseNetworkCallback()
         equalizerManager.release(exoplayer.audioSessionId)
         ReplayGainUtil.release()
@@ -1041,8 +955,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         SleepTimerManager.getInstance().setServiceActionListener(null)
         radioHeaderCheckExecutor.shutdown()
         if (::bitmapLoader.isInitialized) bitmapLoader.shutdown()
-        App.getInstance().preferences.unregisterOnSharedPreferenceChangeListener(upnpSwitchListener)
-        releaseUpnpRoutes()
+        outputManager.release()
         releasePlayers()
         mediaLibrarySession.release()
         super.onDestroy()
@@ -1122,12 +1035,15 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
         bitmapLoader = SyncBitmapLoader(applicationContext)
 
+        val callback = getMediaLibrarySessionCallback()
+        carQueue = (callback as? BaseSessionCallback)?.carQueue?.also { it.follow(player) }
         mediaLibrarySession =
-            MediaLibrarySession.Builder(this, player, getMediaLibrarySessionCallback())
+            MediaLibrarySession.Builder(this, player, callback)
                 .setSessionActivity(sessionActivityPendingIntent)
                 .setPeriodicPositionUpdateEnabled(false)
                 .setBitmapLoader(bitmapLoader)
                 .build()
+        carQueue?.attach(mediaLibrarySession)
     }
 
     private fun initializeNetworkListener() {
@@ -1155,7 +1071,20 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
     }
 
+    private fun tickWidget(player: Player, now: Long) {
+        if (!powerManager.isInteractive) return
+        val coverId = player.currentMediaItem?.mediaMetadata?.extras?.getString("coverArtId")
+        if (now - lastWidgetFullUpdateAt >= WIDGET_COVER_RETRY_MS &&
+            WidgetState.needsCover(coverId) && WidgetPartialUpdater.hasWidgets(this)
+        ) {
+            updateWidget(player)
+        } else {
+            updateWidgetTiming(player)
+        }
+    }
+
     private fun updateWidget(player: Player) {
+        lastWidgetFullUpdateAt = SystemClock.elapsedRealtime()
         val mi = player.currentMediaItem
         val title = mi?.mediaMetadata?.title?.toString()
             ?: mi?.mediaMetadata?.extras?.getString("title")
@@ -1186,8 +1115,22 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             duration,
             songLink,
             albumLink,
-            artistLink
+            artistLink,
+            WidgetState.version(),
+            WidgetState.version()
         )
+    }
+
+    private fun updateWidgetTiming(player: Player) {
+        val position = player.currentPosition.takeIf { it != C.TIME_UNSET } ?: 0L
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        WidgetState.setTiming(position, duration)
+        WidgetPartialUpdater.updateTiming(this, position, duration)
+    }
+
+    private fun updateWidgetSecondaryControls(player: Player) {
+        WidgetState.setSecondaryControls(player.shuffleModeEnabled, player.repeatMode)
+        WidgetPartialUpdater.updateSecondaryControls(this, player.shuffleModeEnabled, player.repeatMode)
     }
 
     private fun scheduleQueueSync() {
@@ -1493,6 +1436,7 @@ private const val QUEUE_SYNC_DEBOUNCE_MS = 2000L
 // Delay after the last skip/seek/play before saving; each new trigger restarts it,
 // so skipping several songs in quick succession causes only one save.
 private const val WIDGET_UPDATE_INTERVAL_MS = 1000L
+private const val WIDGET_COVER_RETRY_MS = 10_000L
 // How often to re-persist the resume point (and server bookmark) during playback, so a
 // force-close or stop mid-playback still lands within a few seconds of where you were.
 private const val RESUME_SAVE_INTERVAL_MS = 15000L
