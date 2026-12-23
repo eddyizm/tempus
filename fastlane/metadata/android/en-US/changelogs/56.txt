@@ -1,0 +1,12 @@
+feat: 
+* Extended offline Cover art cache
+* add icons to bottom sheets menu
+* show current server info in settings
+* add a devices sheet for choosing where music plays
+fix: 
+* read a Yamaha GetPositionInfo reply with unescaped ampersands
+* search songs list cut off after a search with no results
+* removed deleted playlists stay on the library
+* cast keeps the next song on the public url after a wifi drop
+* Add Dutch (nl) localization
+* move cast and upnp behind one playback output
