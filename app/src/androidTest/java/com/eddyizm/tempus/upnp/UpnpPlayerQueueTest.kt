@@ -435,6 +435,52 @@ class UpnpPlayerQueueTest {
     }
 
     @Test
+    fun aRendererThatEscapesTrackUriOnceTooOftenIsNotHandedOursAgain() {
+        // upmpdcli 1.9.5 (moOde) holds TrackURI with a literal "&amp;", so it arrives escaped twice.
+        val url = "http://192.0.2.50:4533/rest/stream?u=user&s=salt&id=1"
+        reportedTrackUri = url.replace("&", "&amp;")
+        onMain {
+            player.setMediaItems(listOf(itemAt(1).buildUpon().setUri(url).build()), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        // Past HANDOVER_WAIT_MS and the poll after it, where the second handover used to come.
+        SystemClock.sleep(13_000)
+
+        assertEquals("the track was handed over again: $handovers", listOf(url), handovers)
+        assertEquals("track-1", onMainGet { player.currentMediaItem?.mediaId })
+    }
+
+    @Test
+    fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsNotHandedOursAgain() {
+        val url = "http://192.0.2.50/rock&amp;roll?id=1"
+        reportedTrackUri = url
+        onMain {
+            player.setMediaItems(listOf(itemAt(1).buildUpon().setUri(url).build()), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        SystemClock.sleep(13_000)
+
+        assertEquals("the track was handed over again: $handovers", listOf(url), handovers)
+    }
+
+    @Test
+    fun aRendererThatReportsNoLengthStillShowsTheServers() {
+        // The Yamaha R-N600A answers 0:00:00 for TrackDuration the whole time.
+        reportedDuration = "00:00:00"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1, 180)), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        assertEquals("the total time was left empty", 180_000L, onMainGet { player.duration })
+    }
+
+    @Test
     fun aRendererThatCannotFetchTheNameIsHandedTheAddressInstead() {
         // A 716, the way the LG C1 answers.
         refuseHandoverOnce = "localhost"

@@ -15,6 +15,7 @@ import com.bumptech.glide.module.AppGlideModule;
 import com.bumptech.glide.request.RequestOptions;
 import com.eddyizm.tempus.util.Preferences;
 
+import java.io.File;
 import java.io.InputStream;
 
 @GlideModule
@@ -30,5 +31,7 @@ public class CustomGlideModule extends AppGlideModule {
     public void registerComponents(@NonNull Context context, @NonNull Glide glide, @NonNull Registry registry) {
         registry.replace(String.class, InputStream.class, new IPv6StringLoader.Factory());
         registry.prepend(Uri.class, InputStream.class, new IPv6StringLoader.UriFactory());
+        registry.prepend(CoverArtRequest.class, InputStream.class, new CoverArtModelLoader.Factory(context));
+        registry.prepend(CoverArtRequest.class, File.class, new CoverArtModelLoader.FileModelLoader.Factory(context));
     }
 }

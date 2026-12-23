@@ -254,6 +254,92 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aTrackUriEscapedOnceTooManyComesBackAsTheUrlThatWasHandedOver() {
+        // upmpdcli 1.9.5: TrackURI holds a literal "&amp;" and is escaped again on the wire.
+        val response = """
+            <?xml version="1.0"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:03:24</TrackDuration>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;amp;s=salt&amp;amp;t=token&amp;amp;id=abc</TrackURI>
+                  <RelTime>0:00:05</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val parsed = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo").getValue("TrackURI")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;t=token&amp;id=abc", parsed)
+        assertEquals(
+            "http://192.0.2.5:4533/rest/stream?u=user&s=salt&t=token&id=abc",
+            UpnpControlPoint.decodeOnceMore(parsed)
+        )
+    }
+
+    @Test
+    fun aDoubleEscapedTrackUriFromPositionInfoIsMatchedToTheUrlHandedOver() {
+        // upmpdcli 1.9.5 (moOde): the TrackURI it holds has a literal "&amp;", escaped again on the wire.
+        val location = "http://192.0.2.10:1549/"
+        val handedOver = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&t=token&id=abc"
+        val reply = """
+            <?xml version="1.0"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:03:24</TrackDuration>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;amp;s=salt&amp;amp;t=token&amp;amp;id=abc</TrackURI>
+                  <RelTime>0:00:05</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+        val device = UpnpDevice.parseDescription(relativeDescription, location).single()
+        val controlPoint = UpnpControlPoint(clientAnswering(mapOf("${location}AVTransport/control.xml" to reply)))
+
+        val reported = controlPoint.positionInfo(device).getValue("TrackURI")
+
+        // positionInfo passes the renderer's value on as parsed, and the player reads it as ours.
+        assertEquals(handedOver.replace("&", "&amp;"), reported)
+        assertEquals(handedOver, UpnpControlPoint.matchReportedUrl(reported, setOf(handedOver)))
+    }
+
+    @Test
+    fun aTrackUriEscapedOnceTooManyIsReadAsTheUrlHandedOver() {
+        val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
+        val reported = "http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;id=abc"
+        assertEquals(ours, UpnpControlPoint.matchReportedUrl(reported, setOf(ours)))
+    }
+
+    @Test
+    fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsKept() {
+        val station = "http://192.0.2.5/rock&amp;roll"
+        assertEquals(station, UpnpControlPoint.matchReportedUrl(station, setOf(station)))
+    }
+
+    @Test
+    fun aForeignUrlIsLeftAsReported() {
+        val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
+        val foreign = "http://192.0.2.9/other?a=1&amp;b=2"
+        assertEquals(foreign, UpnpControlPoint.matchReportedUrl(foreign, setOf(ours)))
+    }
+
+    @Test
+    fun aCorrectlyReportedTrackUriIsLeftAlone() {
+        val url = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc%26def"
+        assertEquals(url, UpnpControlPoint.decodeOnceMore(url))
+        assertEquals(url, UpnpControlPoint.matchReportedUrl(url, setOf(url)))
+    }
+
+    @Test
+    fun anExtraDecodeIsExactlyOneLevel() {
+        assertEquals("a&lt;b", UpnpControlPoint.decodeOnceMore("a&amp;lt;b"))
+    }
+
+    @Test
     fun aRefusalCarriesItsCodeSoTheCallerCanTellRefusedApartFromUnsupported() {
         val fault = """
             <?xml version="1.0"?>
@@ -280,6 +366,60 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aReplyWithUnescapedAmpersandsStillParses() {
+        // The R-N600A answers GetPositionInfo with the raw query string in TrackURI.
+        val response = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:00:00</TrackDuration>
+                  <TrackMetaData>&lt;DIDL-Lite&gt;&lt;item&gt;&lt;dc:title&gt;A &amp;amp; B&lt;/dc:title&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</TrackMetaData>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;p=secret&id=tr-1</TrackURI>
+                  <RelTime>0:00:03</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val out = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1", out["TrackURI"])
+        // The double-escaped title decodes one level, not two.
+        assertTrue(out["TrackMetaData"]!!.contains("A &amp; B"))
+        assertEquals("0:00:03", out["RelTime"])
+    }
+
+    @Test
+    fun aWellFormedReplyIsReadAsSent() {
+        // A raw & inside CDATA parses today; escaping it would change the address and reload the track.
+        val response = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <TrackURI><![CDATA[http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1]]></TrackURI>
+                  <RelTime>0:00:03</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val out = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&p=secret&id=tr-1", out["TrackURI"])
+    }
+
+    @Test
+    fun escapingUnescapedAmpersandsLeavesEntitiesAlone() {
+        assertEquals(
+            "a &amp; b &lt; &quot; &#38;",
+            UpnpControlPoint.escapeUnescapedAmpersands("a & b &lt; &quot; &#38;")
+        )
+    }
+
+    @Test
     fun aTransitionRefusalIsToldFromOtherCodes() {
         assertTrue(UpnpException(701, "Transition not available").isTransitionRefused)
         assertEquals(false, UpnpException(606, "").isTransitionRefused)
@@ -296,6 +436,16 @@ class UpnpControlPointTest {
         assertEquals(false, didl.contains("u=user&p="))
         // Without the byte range flag the LG C1 gives up every seek within a second of accepting it.
         assertTrue(didl.contains(":audio/flac:DLNA.ORG_OP=01;"))
+    }
+
+    @Test
+    fun theTrackLengthRidesAlongInTheMetadata() {
+        // A renderer takes the length from here; the Yamaha R-N600A reports 0:00:00 without it.
+        val didl = UpnpControlPoint.didl("http://192.0.2.5/a.flac", "T", "A", "B", "audio/flac", 185)
+
+        assertTrue(didl.contains(" duration=\"0:03:05\""))
+        assertEquals(false, UpnpControlPoint.didl("http://192.0.2.5/a.flac", "T", "A", "B", "audio/flac")
+            .contains("duration="))
     }
 
     @Test

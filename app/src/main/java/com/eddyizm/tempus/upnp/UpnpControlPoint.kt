@@ -329,23 +329,42 @@ open class UpnpControlPoint(
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
-        /** Every leaf is recorded under its own name, so an errorCode nested in a Fault lands here too. */
+        /**
+         * Every leaf is recorded under its own name, so an errorCode nested in a Fault lands here too.
+         * A reply is parsed as sent; only one that fails is retried with its unescaped ampersands
+         * escaped, since some renderers put a raw query string in TrackURI. A reply that still does
+         * not parse is logged and read as empty.
+         */
         @JvmStatic
         fun parseSoapResponse(xml: String, action: String): Map<String, String> {
             val root = try {
-                DocumentBuilderFactory.newInstance()
-                    .also { it.isNamespaceAware = false }
-                    .newDocumentBuilder()
-                    .parse(InputSource(StringReader(xml)))
-                    .documentElement
+                parseDocumentElement(xml)
             } catch (e: Exception) {
-                return emptyMap()
+                try {
+                    parseDocumentElement(escapeUnescapedAmpersands(xml))
+                } catch (_: Exception) {
+                    Log.w(TAG, "unparseable SOAP reply for $action", e)
+                    return emptyMap()
+                }
             }
 
             val out = LinkedHashMap<String, String>()
             collect(root, action, out)
             return out
         }
+
+        /** Escapes only the ampersands that are not already part of an entity or character reference. */
+        @JvmStatic
+        fun escapeUnescapedAmpersands(xml: String): String = UNESCAPED_AMPERSAND.replace(xml, "&amp;")
+
+        private val UNESCAPED_AMPERSAND = Regex("""&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)""")
+
+        private fun parseDocumentElement(xml: String): Element =
+            DocumentBuilderFactory.newInstance()
+                .also { it.isNamespaceAware = false }
+                .newDocumentBuilder()
+                .parse(InputSource(StringReader(xml)))
+                .documentElement
 
         @JvmStatic
         fun volumeMaxOf(scpd: String): Int? {
@@ -400,7 +419,14 @@ open class UpnpControlPoint(
         // Empty metadata is legal and several renderers then show nothing, so always send a real item.
         // DLNA.ORG_OP=01 declares byte range support. A wildcard there and the LG C1 drops a seek.
         @JvmStatic
-        fun didl(url: String, title: String, artist: String, album: String, mimeType: String): String =
+        fun didl(
+            url: String,
+            title: String,
+            artist: String,
+            album: String,
+            mimeType: String,
+            durationSeconds: Int = 0
+        ): String =
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\"" +
                 " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"" +
                 " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
@@ -409,9 +435,16 @@ open class UpnpControlPoint(
                 "<upnp:artist>${escape(artist)}</upnp:artist>" +
                 "<upnp:album>${escape(album)}</upnp:album>" +
                 "<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:${escape(mimeType)}:DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\">" +
-                "${escape(url)}</res>" +
+                "<res protocolInfo=\"http-get:*:${escape(mimeType)}:DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\"" +
+                (if (durationSeconds > 0) " duration=\"${clock(durationSeconds)}\"" else "") +
+                ">${escape(url)}</res>" +
                 "</item></DIDL-Lite>"
+
+        /** Formats [seconds] as the H:MM:SS res@duration value. */
+        private fun clock(seconds: Int): String {
+            val rest = seconds % 3600
+            return "${seconds / 3600}:${(rest / 60).toString().padStart(2, '0')}:${(rest % 60).toString().padStart(2, '0')}"
+        }
 
         /** Stream URLs carry credentials as query parameters, and those ampersands are escaped twice. */
         @JvmStatic
@@ -420,5 +453,33 @@ open class UpnpControlPoint(
             .replace("<", "&lt;")
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
+
+        /**
+         * [value] with one more level of XML entities decoded. upmpdcli (seen on 1.9.5, as shipped by
+         * moOde) reports TrackURI escaped one time too many, so after parsing its query still reads
+         * "&amp;". &amp; goes last, so this is exactly one decode. Callers keep the reported value
+         * whenever it already matches, since a URL may carry entity text of its own.
+         */
+        @JvmStatic
+        fun decodeOnceMore(value: String): String =
+            if ('&' !in value) value
+            else value
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&")
+
+        /**
+         * The one of [own] that [reported] names, decoded once more only when the reported value
+         * matches none of them. Anything else, a foreign URL included, comes back unchanged.
+         */
+        @JvmStatic
+        fun matchReportedUrl(reported: String, own: Set<String>): String {
+            if (reported in own) return reported
+            val decoded = decodeOnceMore(reported)
+            return if (decoded in own) decoded else reported
+        }
     }
 }

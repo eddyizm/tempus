@@ -27,6 +27,7 @@ class LoginActivity : AppCompatActivity() {
     private var hideTabLayout: Boolean = false
     private var hideTopAppBar: Boolean = true
     private var selectedFragment: Int = GREETER_FRAGMENT
+    private var readOnly = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeHelper.enableThemeSwitch(this)
@@ -47,6 +48,7 @@ class LoginActivity : AppCompatActivity() {
         hideTopAppBar    = intent.getBooleanExtra("HIDE_TOPAPPBAR_LAYOUT", true)
 
         selectedFragment = intent.getIntExtra("SELECT_FRAGMENT", GREETER_FRAGMENT)
+        readOnly = intent?.getBooleanExtra("READ_ONLY", false) ?: false
     }
 
     private fun initEdgeToEdge() {
@@ -62,7 +64,9 @@ class LoginActivity : AppCompatActivity() {
             binding.topAppBar.visibility = View.GONE
             return
         }
+        if (readOnly) binding.topAppBar.setTitle(R.string.la_server_information_title)
         binding.topAppBar.setOnClickListener { finish() }
+        binding.topAppBar.setNavigationOnClickListener { finish() }
     }
 
     private fun initTabLayout() {
@@ -118,9 +122,12 @@ class LoginActivity : AppCompatActivity() {
                     )
                 }
                 SERVERS_FRAGMENT -> {
-                    binding.topAppBar.title = getString(R.string.la_appbar_server_title)
+                    binding.topAppBar.setTitle(
+                        if (readOnly) R.string.la_server_information_title else R.string.la_appbar_server_title
+                    )
                     LoginServerFragment.newInstance(
-                        singlePageMode = hideTabLayout
+                        singlePageMode = hideTabLayout,
+                        readOnly = readOnly
                     )
                 }
                 else -> LoginGreeterFragment.newInstance(

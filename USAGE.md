@@ -212,8 +212,9 @@ Tap the artwork to show four buttons over it, and tap again to hide them.
 3. Adds this track again, followed by songs similar to it, right after the current track (Instant Mix). It uses [getSimilarSongs](https://opensubsonic.netlify.app/docs/endpoints/getsimilarsongs/) of the OpenSubsonic API, so which songs you get depends on your server. For example, Navidrome gets 15 similar artists from Last.fm, then 20 top songs from each.
 4. Opens the lyrics.
 
-Below the playback controls is a row of three buttons.
+Below the playback controls is a row of buttons.
 
+- **Devices** lets you pick where the music plays, see [Playing on another device](#playing-on-another-device). While it plays on a network speaker or a TV, that device's name shows under the button.
 - **Sleep timer** stops playback after 5 to 60 minutes, after a number of minutes you type in, or at the end of the current track. The volume fades out before playback pauses. While a timer is set, the time left shows under the button, and tapping it again lets you cancel.
 - **Lyrics** slides over to the lyrics. Tap it again or swipe back to return.
 - **Queue** opens the queue.
@@ -286,6 +287,8 @@ Turn on **Auto-download played tracks** under **Settings → Data** to save elig
 
 When you open Tempus again, your queue comes back with the track you were on, paused where you stopped.
 
+The same works without opening the app: pressing Play on a headset, in the car or on the media player in Android's notification shade continues that queue where you stopped, even after Android has closed Tempus in the background.
+
 Podcast episodes, audiobooks and music tracks longer than 10 minutes also keep their spot after you move on to something else. Tempus saves it when you pause, when you switch tracks, and every 15 seconds while playing. These tracks are listed under **Continue listening** on the Music tab of Home, newest first, each with its cover, title, album and the time it resumes at. Tap one to play it from that spot, with the rest of its album after it. The row is hidden while it is empty.
 
 The spot is also saved as a bookmark on your server, if the server supports bookmarks, so the row also shows tracks you stopped on another device with the same account, and bookmarks made by other apps. A track leaves the row when it plays through to the next one.
@@ -303,11 +306,20 @@ The spot is also saved as a bookmark on your server, if the server supports book
 
 ## Playing on another device
 
-Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap the cast button in the toolbar, pick the device, and the queue, the position and the play state move to it while the app keeps the controls. On the GitHub build the same button lists Chromecast devices and network renderers together. On the degoogled build the button shows a speaker icon, not the Cast icon.
+Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap **Devices** in the toolbar or at the bottom of the expanded player and pick the device. The queue moves to it with the position and the play state while the app keeps the controls. On the GitHub build Chromecast devices are listed with the network renderers under **Speakers and TVs**.
+
+On Android 11 and newer the renderers can also appear in Android's own output switcher. Turn on **Show in Android's output switcher** under **UPnP / DLNA renderers** in the settings and restart Tempus. It is off by default, because on phones with Google Play services Google then searches for cast devices for a few seconds whenever Tempus is opened, on the degoogled build too. The output switcher is the device chip on the media player in the notification shade, next to the phone and Bluetooth devices. From there you can start casting or move straight from one renderer to another without opening the app, and the switcher names the renderer as the output while it plays. Picking the phone or a Bluetooth device there brings the music back and it keeps playing, as switching between Android's own outputs does. Stopping the cast, with the stop button in the switcher or by picking **This device** in the app, pauses it instead. Turning UPnP off in the settings removes the renderers from the switcher too.
+
+On Android 11 to 14, Android can start Tempus again in the background after a force stop while this setting is on.
+
+On Samsung phones the switcher only lists the renderers before anything plays on them when Tempus is set to **Casting** in the phone's Google Cast playback settings. Pick it there once.
 
 <p align="left">
     <img src="mockup/usage/toolbar_github.png" width=400 style="margin-right:16px;">
     <img src="mockup/usage/toolbar_degoogled.png" width=400>
+</p>
+<p align="left">
+    <img src="mockup/usage/player_devices.png" width=400>
 </p>
 
 The renderer fetches the music from your server itself. Nothing is streamed through the phone, which is how the protocol works. Downloaded tracks are played from your server too, because the renderer cannot reach what is stored on the phone.
@@ -420,13 +432,17 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
+### Server information
+
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
+
 ### Finding a setting
 
 Tap the search icon at the top of Settings and type part of a setting's name or description. Only the matching settings stay on screen, each under its page. Capital letters and accents are ignored, and a match on a page name, such as **Sound**, shows that whole page. The options on the Theme screen are not searched, so search for **Theme** to find that screen.
 
 ### Language
 
-Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Select **System language** to follow your device language.
+Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Dutch is available as **Dutch** (or **Nederlands**, depending on the current language). Select **System language** to follow your device language.
 
 ### Appearance
 

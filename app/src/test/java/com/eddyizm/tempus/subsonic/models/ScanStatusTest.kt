@@ -23,4 +23,12 @@ class ScanStatusTest {
         assertFalse(status.isScanning)
         assertEquals(2659L, status.count)
     }
+
+    @Test
+    fun missingCountReadsAsZero() {
+        val status = Gson().fromJson("""{"scanning":false}""", ScanStatus::class.java)
+
+        assertFalse(status.isScanning)
+        assertEquals(0L, status.count)
+    }
 }

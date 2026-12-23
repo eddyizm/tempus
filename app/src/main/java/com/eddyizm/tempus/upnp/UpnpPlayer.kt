@@ -293,6 +293,18 @@ class UpnpPlayer(
         else Futures.immediateVoidFuture()
     }
 
+    fun refreshStreamUrls() {
+        if (playlist.isEmpty()) return
+        val current = currentEntry()
+        val heldUid = current?.uid?.takeIf { rendererUrl != null && rendererUrl == handoverUrlOf(current) }
+        editQueue { queue ->
+            queue.replaceAll { entry ->
+                val url = streamUrl(entry.item)
+                if (entry.uid == heldUid || url == entry.url) entry else Entry(entry.uid, entry.item, url)
+            }
+        }
+    }
+
     private fun editQueue(edit: (MutableList<Entry>) -> Unit): ListenableFuture<*> {
         val playingUid = currentEntry()?.uid
         val nextUrlBefore = configuredUrlOf(nextEntry())
@@ -620,6 +632,8 @@ class UpnpPlayer(
         pollsBeforeStart = 0
         startedReadings = 0
         playedHighWaterMs = 0
+        // The Yamaha R-N600A reports no length, so the server's own length keeps the total time usable.
+        durationUs = serverLengthUs()
         playbackState = Player.STATE_BUFFERING
         invalidateLater()
 
@@ -791,6 +805,12 @@ class UpnpPlayer(
     private fun serverLengthMs(): Long =
         (currentEntry()?.item?.mediaMetadata?.extras?.getInt("duration", 0) ?: 0).toLong() * 1000L
 
+    /** The item's own length, or unset when the server gave none or it is a live stream. */
+    private fun serverLengthUs(): Long {
+        if (isStation(currentEntry())) return C.TIME_UNSET
+        return serverLengthMs().takeIf { it > 0 }?.times(1000) ?: C.TIME_UNSET
+    }
+
     // TrackURI is the URL the renderer actually has open, and it drifts when it advances on its own.
     private fun followRenderer(trackUri: String?, playedMs: Long, lengthMs: Long, endMs: Long): Boolean {
         if (trackUri.isNullOrBlank() || trackUri == handoverUrlOf(currentEntry())) return false
@@ -814,7 +834,7 @@ class UpnpPlayer(
         if (actual >= 0) {
             rendererAdvancedItself = countsAsPlayed(playedMs, lengthMs)
             index = actual
-            durationUs = C.TIME_UNSET
+            durationUs = serverLengthUs()
             rendererStarted = false
             pollsBeforeStart = 0
             startedReadings = 0
@@ -838,6 +858,7 @@ class UpnpPlayer(
             val sentAt = SystemClock.elapsedRealtime()
             val position = controlPoint.positionInfo(device)
             val arrivedAt = SystemClock.elapsedRealtime()
+            val trackUri = matchToOwnUrls(position["TrackURI"])
             val transport = controlPoint.transportInfo(device)
             failingSince = 0L
 
@@ -849,7 +870,7 @@ class UpnpPlayer(
                     return
                 }
                 // Following the old track loads ours again, and each load queues another switch on Kodi.
-                stillSwitching(position["TrackURI"]) -> return
+                stillSwitching(trackUri) -> return
             }
 
             // Read before this poll's reading, since the reply that catches a handover describes the next track.
@@ -864,8 +885,8 @@ class UpnpPlayer(
             asMillis(position["RelTime"])?.let { takeReading(it, sentAt, arrivedAt) }
             // A stopped LG C1 still reports its last URL, and following it replayed a finished track.
             if (transport["CurrentTransportState"] !in STOPPED_STATES) {
-                position["TrackURI"]?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
-                if (followRenderer(position["TrackURI"], playedMs, lengthMs, endMs)) return
+                trackUri?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
+                if (followRenderer(trackUri, playedMs, lengthMs, endMs)) return
             }
 
             // TRANSITIONING is also what a renderer answers while failing to fetch, so not started.
@@ -922,6 +943,16 @@ class UpnpPlayer(
             }
         }
         invalidateLater()
+    }
+
+    private fun matchToOwnUrls(reported: String?): String? {
+        if (reported.isNullOrBlank() || '&' !in reported) return reported
+        val own = buildSet {
+            handedOverUrl?.let { add(it) }
+            nextTrackSentFor?.let { add(it) }
+            playlist.forEach { entry -> handoverUrlOf(entry)?.let { add(it) } }
+        }
+        return UpnpControlPoint.matchReportedUrl(reported, own)
     }
 
     /**
@@ -1094,7 +1125,8 @@ class UpnpPlayer(
             metadata.title?.toString().orEmpty(),
             metadata.artist?.toString().orEmpty(),
             metadata.albumTitle?.toString().orEmpty(),
-            "*"
+            "*",
+            metadata.extras?.getInt("duration", 0) ?: 0
         )
     }
 

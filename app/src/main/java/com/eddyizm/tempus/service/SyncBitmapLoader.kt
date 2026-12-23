@@ -13,6 +13,8 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.signature.ObjectKey
 import com.eddyizm.tempus.glide.CustomGlideRequest
 import com.eddyizm.tempus.provider.AlbumArtContentProvider
+import com.eddyizm.tempus.repository.CoverArtCacheManager
+import com.eddyizm.tempus.subsonic.utils.CacheUtil
 import com.eddyizm.tempus.util.Preferences
 import com.eddyizm.tempus.util.RadioCoverArtDownloader
 import com.google.common.util.concurrent.Futures
@@ -73,7 +75,23 @@ class SyncBitmapLoader(
                     val decodedUrl = String(Base64.decode(encodedUrl, Base64.URL_SAFE or Base64.NO_WRAP))
                     return decodedUrl
                 } else {
-                    return CustomGlideRequest.createUrl(albumId, Preferences.getImageSize())
+                    val size = Preferences.getImageSize()
+                    if (Preferences.isExperimentalCoverArtCacheEnabled()) {
+                        val serverId = Preferences.getServerId()
+                        if (serverId != null) {
+                            val localFile = CoverArtCacheManager.getInstance(context).resolveLocalFile(
+                                serverId = serverId,
+                                coverArtId = albumId,
+                                requestedSize = size,
+                                allowStaleForOffline = Preferences.isDataSavingMode() || !CacheUtil.isConnected(),
+                            )
+                            if (localFile != null) {
+                                return localFile
+                            }
+                        }
+                    }
+                    return CustomGlideRequest.createModel(albumId, size)
+                        ?: CustomGlideRequest.createUrl(albumId, size)
                 }
             }
         }

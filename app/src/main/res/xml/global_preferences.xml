@@ -2,6 +2,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_general">
         <Preference
+            android:key="server_information"
+            android:title="@string/la_server_information_title"
+            app:persistent="false" />
+
+        <Preference
             android:key="logout"
             android:title="@string/settings_logout_title"/>
 
@@ -297,6 +302,13 @@
 
         <SwitchPreference
             android:defaultValue="false"
+            android:dependency="upnp_enabled"
+            android:key="upnp_output_switcher_enabled"
+            android:summary="@string/settings_upnp_output_switcher_summary"
+            android:title="@string/settings_upnp_output_switcher_title" />
+
+        <SwitchPreference
+            android:defaultValue="false"
             android:key="lan_remote_enabled"
             android:summary="@string/settings_lan_remote_summary"
             android:title="@string/lan_title" />
@@ -453,6 +465,17 @@
             android:key="delete_download_storage"
             app:title="@string/settings_delete_download_storage_title"
             app:summary="@string/settings_delete_download_storage_summary"/>
+
+        <SwitchPreference
+            android:title="@string/settings_experimental_cover_art_cache_title"
+            android:defaultValue="false"
+            android:summary="@string/settings_experimental_cover_art_cache_summary"
+            android:key="experimental_cover_art_cache" />
+
+        <Preference
+            android:key="clear_cover_art_cache"
+            app:title="@string/settings_clear_cover_art_cache_title"
+            app:summary="@string/settings_clear_cover_art_cache_summary" />
     </com.eddyizm.tempus.util.ClickablePreferenceCategory>
 
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_transcoding">

@@ -5,18 +5,26 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import androidx.annotation.OptIn;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.media3.common.util.UnstableApi;
 
 import com.eddyizm.tempus.App;
+import com.eddyizm.tempus.model.Download;
 import com.eddyizm.tempus.repository.DownloadRepository;
+import com.eddyizm.tempus.service.DownloaderManager;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.PodcastEpisode;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -147,23 +155,41 @@ public class ExternalAudioReader {
     }
 
     public static boolean delete(Child media) {
+        if (media == null) return false;
+        return deleteAll(Collections.singletonList(media)) > 0;
+    }
+
+    /** Deletes SAF downloads for [mediaList], removes their DB rows, and unpins orphaned covers. */
+    @OptIn(markerClass = UnstableApi.class)
+    public static int deleteAll(Collection<? extends Child> mediaList) {
+        if (mediaList == null || mediaList.isEmpty()) return 0;
         ensureCache();
 
-        String key = buildKey(media.getArtist(), media.getTitle(), media.getAlbum());
-        DocumentFile file = cache.get(key);
-        boolean fileExists = file != null && file.exists();
-        if (fileExists && !file.delete()) {
-            Log.w(TAG, "Failed to delete SAF download for " + media.getId());
-            return false;
-        }
-        if (!fileExists) return false;
+        DownloadRepository repository = new DownloadRepository();
+        List<Download> removed = new ArrayList<>();
+        for (Child media : mediaList) {
+            if (media == null) continue;
+            String key = buildKey(media.getArtist(), media.getTitle(), media.getAlbum());
+            DocumentFile file = cache.get(key);
+            boolean fileExists = file != null && file.exists();
+            if (fileExists && !file.delete()) {
+                Log.w(TAG, "Failed to delete SAF download for " + media.getId());
+                continue;
+            }
+            if (!fileExists) continue;
 
-        cache.remove(key);
-        ExternalDownloadMetadataStore.remove(key);
-        new DownloadRepository().deleteExternalDownload(media.getId());
+            cache.remove(key);
+            ExternalDownloadMetadataStore.remove(key);
+            repository.deleteExternalDownload(media.getId());
+            removed.add(media instanceof Download ? (Download) media : new Download(media));
+        }
+
+        if (removed.isEmpty()) return 0;
+
+        DownloaderManager.removeCoverArtPinsForDownloads(App.getContext(), removed);
         MappingUtil.invalidateCachedDownloads();
         refreshCacheAsync();
-        return true;
+        return removed.size();
     }
 
     private static void requestRefresh() {
