@@ -60,6 +60,8 @@ class OutputManagerTest {
         fun drop(player: Player, switching: Boolean = false) = listener.onDropped(this, player, switching)
 
         fun fail() = listener.onConnectFailed(this)
+
+        fun resumePhone() = listener.onResumePhone(this)
     }
 
     private val first = mock<MediaItem>()
@@ -100,6 +102,22 @@ class OutputManagerTest {
         }
         assertSame(renderer, session.player)
         assertEquals(listOf(phone to renderer), session.changes)
+    }
+
+    @Test
+    fun resumePhonePlaysOnlyWhileThePhoneHoldsTheSession() {
+        val phone = mock<Player>()
+        val manager = OutputManager(phone, FakeSession(phone))
+        val upnp = FakeOutput(pausesPhoneOnDrop = true).also(manager::register)
+        val renderer = queuedPlayer(playing = true)
+
+        upnp.connect(renderer)
+        upnp.resumePhone()
+        verify(phone, never()).play()
+
+        upnp.drop(renderer)
+        upnp.resumePhone()
+        verify(phone).play()
     }
 
     @Test

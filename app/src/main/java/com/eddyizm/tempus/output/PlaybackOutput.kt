@@ -24,5 +24,8 @@ interface PlaybackOutput {
         fun onConnected(output: PlaybackOutput, player: Player)
         fun onDropped(output: PlaybackOutput, player: Player, switching: Boolean)
         fun onConnectFailed(output: PlaybackOutput)
+
+        /** The phone was picked as the new output, heard only after [onDropped] had brought playback home paused. */
+        fun onResumePhone(output: PlaybackOutput)
     }
 }

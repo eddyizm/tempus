@@ -16,6 +16,7 @@ import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.SubsonicPreferences;
 import com.eddyizm.tempus.ui.crash.CrashActivity;
+import com.eddyizm.tempus.upnp.UpnpRouteServices;
 import com.eddyizm.tempus.util.ClientCertManager;
 import com.eddyizm.tempus.util.Preferences;
 
@@ -29,6 +30,11 @@ public class App extends Application {
     private static Subsonic subsonic;
     private static Github github;
     private static SharedPreferences preferences;
+
+    // Held here, since SharedPreferences only keeps a weak reference to its listeners.
+    private final SharedPreferences.OnSharedPreferenceChangeListener upnpSwitchListener = (prefs, key) -> {
+        if (Preferences.UPNP_ENABLED.equals(key)) UpnpRouteServices.INSTANCE.sync(this);
+    };
 
     @OptIn(markerClass = UnstableApi.class)
     @Override
@@ -60,6 +66,9 @@ public class App extends Application {
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         ClientCertManager.setupSslSocketFactory(context);
+
+        UpnpRouteServices.INSTANCE.start(this);
+        preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener);
 
         if (Preferences.isExperimentalCoverArtCacheEnabled()) {
             Executors.newSingleThreadExecutor().execute(() ->
