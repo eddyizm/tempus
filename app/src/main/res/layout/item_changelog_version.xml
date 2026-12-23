@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/versionTitle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="16dp"
+    android:paddingBottom="6dp"
+    android:textAppearance="?attr/textAppearanceTitleMedium"
+    android:textColor="?attr/colorPrimary"
+    android:textStyle="bold"
+    tools:text="v1.4.0 • Nov 2026 (New)" />
