@@ -3,10 +3,14 @@ package com.eddyizm.tempus.service
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorSpace
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import com.bumptech.glide.Glide
@@ -52,11 +56,39 @@ class SyncBitmapLoader(
                 ?: return Futures.immediateFailedFuture(
                     IOException("BitmapFactory returned null for ${data.size}B")
                 )
-            Futures.immediateFuture(bitmap)
+            Futures.immediateFuture(normalizeColorSpace(bitmap))
         } catch (e: Exception) {
             Log.w(TAG, "decodeBitmap failed", e)
             Futures.immediateFailedFuture(e)
         }
+    }
+
+    // Normalize only null/unknown values before Media3 parceling; valid and custom
+    // color spaces stay untouched.
+    private fun normalizeColorSpace(bitmap: Bitmap): Bitmap {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return bitmap
+        }
+        val colorSpace = bitmap.colorSpace
+        if (colorSpace != null &&
+            (colorSpace.id != ColorSpace.MIN_ID || colorSpace.name != UNKNOWN_COLOR_SPACE_NAME)
+        ) {
+            return bitmap
+        }
+        if (bitmap.config == Bitmap.Config.ALPHA_8) {
+            return bitmap
+        }
+
+        val normalized = createBitmap(
+            bitmap.width,
+            bitmap.height,
+            Bitmap.Config.ARGB_8888,
+            bitmap.hasAlpha(),
+            ColorSpace.get(ColorSpace.Named.SRGB),
+        )
+        normalized.density = bitmap.density
+        Canvas(normalized).drawBitmap(bitmap, 0f, 0f, null)
+        return normalized
     }
 
     private fun resolveModel(uri: Uri): Any {
@@ -122,7 +154,7 @@ class SyncBitmapLoader(
         executor.execute {
             try {
                 val model = resolveModel(uri)
-                val bitmap = fetchBitmap(model)
+                val bitmap = normalizeColorSpace(fetchBitmap(model))
                 cache.put(uri, bitmap)
                 future.set(bitmap)
             } catch (e: Exception) {
@@ -139,7 +171,7 @@ class SyncBitmapLoader(
                 try {
                     if (cache.get(uri) != null) return@execute
                     val model = resolveModel(uri)
-                    val bitmap = fetchBitmap(model)
+                    val bitmap = normalizeColorSpace(fetchBitmap(model))
                     cache.put(uri, bitmap)
                 } catch (_: Exception) {
                 } finally {
@@ -158,6 +190,7 @@ class SyncBitmapLoader(
 
     companion object {
         private const val TAG = "SyncBitmapLoader"
+        private const val UNKNOWN_COLOR_SPACE_NAME = "Unknown"
         private const val CACHE_SIZE = 20
         // Cap decode dimensions: album art over AVRCP only needs a modest cover
         // image, and bounding this keeps the LRU cache's worst-case heap small.
