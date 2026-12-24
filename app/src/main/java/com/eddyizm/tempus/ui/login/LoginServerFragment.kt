@@ -17,6 +17,8 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LiveData
@@ -183,6 +185,7 @@ class LoginServerFragment : Fragment() {
         initClientCertSwitch()
         initClientCertField()
         initCustomHeadersSwitch()
+        initKeyboardListener()
     }
 
     @OptIn(UnstableApi::class)
@@ -400,6 +403,21 @@ class LoginServerFragment : Fragment() {
                 binding.serverHeadersField.setText("")
             }
         }
+    }
+
+    private fun initKeyboardListener() {
+        val footer = binding.footer
+        val goToLoginButton = binding.goToLoginButton
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            footer.isVisible = !isKeyboardVisible
+            goToLoginButton.isVisible = !isKeyboardVisible
+            insets
+        }
+        binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = ViewCompat.requestApplyInsets(view)
+            override fun onViewDetachedFromWindow(view: View) = Unit
+        })
     }
 
     fun updateLegacySharedPreferences() {
