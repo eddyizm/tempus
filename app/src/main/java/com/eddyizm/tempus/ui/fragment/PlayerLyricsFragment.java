@@ -288,6 +288,30 @@ public class PlayerLyricsFragment extends Fragment {
         });
     }
 
+    static final class SyncedLyrics {
+        final String text;
+        final int[] starts;
+        final int[] ends;
+
+        SyncedLyrics(String text, int[] starts, int[] ends) {
+            this.text = text;
+            this.starts = starts;
+            this.ends = ends;
+        }
+    }
+
+    static SyncedLyrics buildSyncedLyrics(List<Line> lines) {
+        StringBuilder lyricsBuilder = new StringBuilder();
+        int[] starts = new int[lines.size()];
+        int[] ends = new int[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            starts[i] = lyricsBuilder.length();
+            lyricsBuilder.append(lines.get(i).getValue().trim()).append("\n\n");
+            ends[i] = lyricsBuilder.length();
+        }
+        return new SyncedLyrics(lyricsBuilder.toString(), starts, ends);
+    }
+
     private void displaySyncedLyrics() {
         LyricsList lyricsList = playerBottomSheetViewModel.getLiveLyricsList().getValue();
         int timestamp = (int) (com.eddyizm.tempus.lan.LanRemoteSession.isActive()
@@ -315,21 +339,15 @@ public class PlayerLyricsFragment extends Fragment {
             }
             lastLineIdx = curIdx;
 
-            StringBuilder lyricsBuilder = new StringBuilder();
-            for (Line line : lines) {
-                lyricsBuilder.append(line.getValue().trim()).append("\n\n");
-            }
-            String lyrics = lyricsBuilder.toString();
-            Spannable spannableString = new SpannableString(lyrics);
+            SyncedLyrics synced = buildSyncedLyrics(lines);
+            SpannableString spannableString = new SpannableString(synced.text);
 
             // Make each line clickable for navigation and highlight the current one
-            int offset = 0;
             int highlightStart = -1;
             for (int i = 0; i < lines.size(); ++i) {
                 boolean highlight = i == curIdx;
-                if (highlight) highlightStart = offset;
+                if (highlight) highlightStart = synced.starts[i];
 
-                int len = lines.get(i).getValue().length() + 2;
                 final int lineStart = lines.get(i).getStart();
                 spannableString.setSpan(new ClickableSpan() {
                     @Override
@@ -349,8 +367,7 @@ public class PlayerLyricsFragment extends Fragment {
                             ds.setColor(requireContext().getResources().getColor(R.color.shadowsLyricsTextColor, null));
                         }
                     }
-                }, offset, offset + len, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                offset += len;
+                }, synced.starts[i], synced.ends[i], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
 
             bind.nowPlayingSongLyricsTextView.setMovementMethod(LinkMovementMethod.getInstance());
