@@ -14,6 +14,7 @@ import com.google.gson.reflect.TypeToken
 object Preferences {
     const val THEME = "theme"
     const val UPNP_ENABLED = "upnp_enabled"
+    const val UPNP_OUTPUT_SWITCHER_ENABLED = "upnp_output_switcher_enabled"
     const val LAN_REMOTE_ENABLED = "lan_remote_enabled"
     const val DARK_THEME_BLACK = "dark_theme_black"
     const val COLOR_ACCENT = "color_accent"
@@ -1010,6 +1011,11 @@ object Preferences {
     @JvmStatic
     fun isUpnpEnabled(): Boolean {
         return App.getInstance().preferences.getBoolean(UPNP_ENABLED, false)
+    }
+
+    @JvmStatic
+    fun isUpnpOutputSwitcherEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(UPNP_OUTPUT_SWITCHER_ENABLED, false)
     }
 
     @JvmStatic

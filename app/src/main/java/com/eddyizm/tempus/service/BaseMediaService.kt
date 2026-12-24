@@ -59,6 +59,7 @@ import com.eddyizm.tempus.widget.WidgetUpdateManager
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import java.net.HttpURLConnection
 import java.net.URL
@@ -291,51 +292,83 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
         // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
         // large saved queue froze the UI on launch (#600).
+        val load = loadStoredQueue()
+        load.addListener({
+            // onDestroy may have released the player while this queue was still mapping, and
+            // the mediaItemCount check below cannot detect a released player, so bail first.
+            if (serviceDestroyed) return@addListener
+            if (player.mediaItemCount > 0) return@addListener
+            val stored = load.get() ?: return@addListener
+            if (stored.serverAddress != Preferences.getInUseServerAddress()) {
+                restorePlayerFromQueue(player)
+                return@addListener
+            }
+            player.setMediaItems(stored.items, stored.startIndex, stored.startPositionMs)
+            player.prepare()
+            updateWidget(player)
+        }, { widgetUpdateHandler.post(it) })
+    }
+
+    class StoredQueue(
+        val items: List<MediaItem>,
+        val startIndex: Int,
+        val startPositionMs: Long,
+        val serverAddress: String?
+    )
+
+    private var storedQueueLoad: ListenableFuture<StoredQueue?>? = null
+
+    /**
+     * The saved queue at the song and position last played, or null when there is none. Main thread. A Play that
+     * starts the service asks for it while the service is already restoring it, so both share one load.
+     */
+    fun loadStoredQueue(): ListenableFuture<StoredQueue?> {
+        storedQueueLoad?.takeUnless { it.isDone }?.let { return it }
+        val load = SettableFuture.create<StoredQueue?>()
+        storedQueueLoad = load
         Thread {
-            while (ConnectionUtil.pingsOutstanding()) {
-                if (serviceDestroyed) return@Thread
-                Thread.sleep(25)
-            }
-
-            val addressWhenMapped = Preferences.getInUseServerAddress()
-            val queueRepository = QueueRepository()
-            val storedQueue = queueRepository.media
-            if (storedQueue.isNullOrEmpty()) return@Thread
-
-            val mediaItems = MappingUtil.mapMediaItems(storedQueue)
-            if (mediaItems.isEmpty()) return@Thread
-
-            val lastPlayed = try {
-                queueRepository.lastPlayedMedia
-            } catch (_: Exception) {
-                null
-            }
-
-            var lastIndex = 0
-            var lastPosition = 0L
-
-            if (lastPlayed != null) {
-                val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
-                if (found >= 0) {
-                    lastIndex = found
-                    lastPosition = MediaManager.resumePosition(lastPlayed)
-                }
-            }
-
-            widgetUpdateHandler.post {
-                // onDestroy may have released the player while this queue was still mapping, and
-                // the mediaItemCount check below cannot detect a released player, so bail first.
-                if (serviceDestroyed) return@post
-                if (player.mediaItemCount > 0) return@post
-                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
-                    restorePlayerFromQueue(player)
-                    return@post
-                }
-                player.setMediaItems(mediaItems, lastIndex, lastPosition)
-                player.prepare()
-                updateWidget(player)
+            try {
+                load.set(readStoredQueue())
+            } catch (e: Exception) {
+                Log.e(TAG, "Loading the saved queue failed", e)
+                load.set(null)
             }
         }.start()
+        return load
+    }
+
+    // Waits for the server pings, so the songs' addresses point at the server in use.
+    private fun readStoredQueue(): StoredQueue? {
+        while (ConnectionUtil.pingsOutstanding()) {
+            if (serviceDestroyed) return null
+            Thread.sleep(25)
+        }
+
+        val addressWhenMapped = Preferences.getInUseServerAddress()
+        val queueRepository = QueueRepository()
+        val storedQueue = queueRepository.media
+        if (storedQueue.isNullOrEmpty()) return null
+
+        val mediaItems = MappingUtil.mapMediaItems(storedQueue)
+        if (mediaItems.isEmpty()) return null
+
+        val lastPlayed = try {
+            queueRepository.lastPlayedMedia
+        } catch (_: Exception) {
+            null
+        }
+
+        var lastIndex = 0
+        var lastPosition = 0L
+
+        if (lastPlayed != null) {
+            val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
+            if (found >= 0) {
+                lastIndex = found
+                lastPosition = MediaManager.resumePosition(lastPlayed)
+            }
+        }
+        return StoredQueue(mediaItems, lastIndex, lastPosition, addressWhenMapped)
     }
 
     private var lastRadioArtist: String? = null

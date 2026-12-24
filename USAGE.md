@@ -287,6 +287,8 @@ Turn on **Auto-download played tracks** under **Settings → Data** to save elig
 
 When you open Tempus again, your queue comes back with the track you were on, paused where you stopped.
 
+The same works without opening the app: pressing Play on a headset, in the car or on the media player in Android's notification shade continues that queue where you stopped, even after Android has closed Tempus in the background.
+
 Podcast episodes, audiobooks and music tracks longer than 10 minutes also keep their spot after you move on to something else. Tempus saves it when you pause, when you switch tracks, and every 15 seconds while playing. These tracks are listed under **Continue listening** on the Music tab of Home, newest first, each with its cover, title, album and the time it resumes at. Tap one to play it from that spot, with the rest of its album after it. The row is hidden while it is empty.
 
 The spot is also saved as a bookmark on your server, if the server supports bookmarks, so the row also shows tracks you stopped on another device with the same account, and bookmarks made by other apps. A track leaves the row when it plays through to the next one.
@@ -305,6 +307,12 @@ The spot is also saved as a bookmark on your server, if the server supports book
 ## Playing on another device
 
 Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap **Devices** in the toolbar or at the bottom of the expanded player and pick the device. The queue moves to it with the position and the play state while the app keeps the controls. On the GitHub build Chromecast devices are listed with the network renderers under **Speakers and TVs**.
+
+On Android 11 and newer the renderers can also appear in Android's own output switcher. Turn on **Show in Android's output switcher** under **UPnP / DLNA renderers** in the settings and restart Tempus. It is off by default, because on phones with Google Play services Google then searches for cast devices for a few seconds whenever Tempus is opened, on the degoogled build too. The output switcher is the device chip on the media player in the notification shade, next to the phone and Bluetooth devices. From there you can start casting or move straight from one renderer to another without opening the app, and the switcher names the renderer as the output while it plays. Picking the phone or a Bluetooth device there brings the music back and it keeps playing, as switching between Android's own outputs does. Stopping the cast, with the stop button in the switcher or by picking **This device** in the app, pauses it instead. Turning UPnP off in the settings removes the renderers from the switcher too.
+
+On Android 11 to 14, Android can start Tempus again in the background after a force stop while this setting is on.
+
+On Samsung phones the switcher only lists the renderers before anything plays on them when Tempus is set to **Casting** in the phone's Google Cast playback settings. Pick it there once.
 
 <p align="left">
     <img src="mockup/usage/toolbar_github.png" width=400 style="margin-right:16px;">
