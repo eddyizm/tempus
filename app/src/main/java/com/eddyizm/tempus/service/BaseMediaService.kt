@@ -305,9 +305,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         onPlaybackResumeFailed = { abandonResumeStart() }
     )
 
-    // A cold media button press starts this service in the foreground and Media3 only promotes it once
-    // playback starts. When the saved queue cannot be restored nothing plays, so post a placeholder to
-    // meet the foreground start contract and stop, instead of letting the system crash the service.
+    /**
+     * Stops the service when a cold media button press cannot restore the saved queue.
+     *
+     * Media3 only promotes the service to the foreground once playback starts, so this posts a
+     * placeholder notification first to keep the system from crashing it.
+     */
     private fun abandonResumeStart() {
         if (serviceDestroyed || isPlaybackOngoing) return
         try {
@@ -1530,7 +1533,6 @@ internal class QueueRestore(
             override fun onSuccess(result: MediaItemsWithStartPosition) = Unit
 
             override fun onFailure(t: Throwable) {
-                // A superseded restore means something else filled the player and will play it.
                 if (!destroyed && player.mediaItemCount == 0) onPlaybackResumeFailed()
             }
         }, main)
