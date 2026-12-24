@@ -1522,8 +1522,6 @@ internal class QueueRestore(
         val shared = Futures.nonCancellationPropagating(future)
         if (!isForPlayback) return shared
         media3WillApply = true
-        // Media3 applies a playback result to the player, so refuse it if something else
-        // filled the queue while it loaded. Metadata-only requests never touch the player.
         val playback = Futures.transform(shared, { result ->
             check(player.mediaItemCount == 0) { "Queue restore superseded" }
             result
