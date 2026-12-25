@@ -912,4 +912,10 @@
     <string name="ca_logs_title">Java-stacktrace</string>
     <string name="devices_this_device">Dit apparaat</string>
     <string name="devices_playing_on">Afspelen op %1$s</string>
+    <string name="devices_title">Apparaten</string>
+    <string name="devices_network">Luidsprekers en tv’s</string>
+    <string name="devices_none">Nog geen apparaten gevonden</string>
+    <string name="devices_searching">Zoeken naar apparaten</string>
+    <string name="devices_playing_on_this_device">Afspelen op dit apparaat</string>
+    <string name="devices_menu_description">%1$s, %2$s</string>
 </resources>
