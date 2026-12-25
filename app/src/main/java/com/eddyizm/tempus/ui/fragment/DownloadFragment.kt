@@ -50,6 +50,8 @@ class DownloadFragment : Fragment(), ClickCallback {
 
     private var currentSongs: List<Child> = emptyList()
     private var currentStack: List<DownloadStack> = emptyList()
+    private var lastRenderedStack: List<DownloadStack> = emptyList()
+    private var hasRenderedOnce = false
 
     private val pickDirectoryLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -110,6 +112,8 @@ class DownloadFragment : Fragment(), ClickCallback {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        hasRenderedOnce = false
+        lastRenderedStack = emptyList()
         bind = null
     }
 
@@ -150,6 +154,9 @@ class DownloadFragment : Fragment(), ClickCallback {
                 currentBinding.downloadedGroupByImageView.visibility = View.GONE
                 currentBinding.downloadFastScrollbar.visibility = View.GONE
                 backPressedCallback.isEnabled = false
+                hasRenderedOnce = false
+                lastRenderedStack = emptyList()
+                downloadViewModel.resetToRoot()
             } else {
                 currentBinding.emptyDownloadLayout.visibility = View.GONE
                 currentBinding.downloadDownloadedSector.visibility = View.VISIBLE
@@ -211,6 +218,10 @@ class DownloadFragment : Fragment(), ClickCallback {
         val binding = bind ?: return
         if (currentSongs.isEmpty() || currentStack.isEmpty()) return
 
+        val stackChanged = hasRenderedOnce && currentStack != lastRenderedStack
+        lastRenderedStack = currentStack
+        hasRenderedOnce = true
+
         val lastLevel = currentStack.last()
         val childViewType = if (lastLevel.id == Constants.DOWNLOAD_TYPE_ARTIST) {
             Constants.DOWNLOAD_TYPE_ALBUM
@@ -219,6 +230,15 @@ class DownloadFragment : Fragment(), ClickCallback {
         }
 
         downloadHorizontalAdapter.setItems(childViewType, lastLevel.id, lastLevel.view, currentSongs)
+
+        if (downloadHorizontalAdapter.itemCount == 0 && currentStack.size > 1) {
+            downloadViewModel.popViewStack()
+            return
+        }
+
+        if (stackChanged) {
+            binding.downloadedRecyclerView.scrollToPosition(0)
+        }
 
         binding.downloadFastScrollbar.visibility =
             if (downloadHorizontalAdapter.itemCount > 1) View.VISIBLE else View.GONE

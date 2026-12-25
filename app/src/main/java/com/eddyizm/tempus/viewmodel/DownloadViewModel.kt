@@ -52,6 +52,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun resetToRoot() {
+        val current = _viewStack.value.orEmpty()
+        if (current.size > 1) {
+            _viewStack.value = listOf(current.first())
+        }
+    }
+
     fun clearRefreshResult() {
         _refreshResult.value = null
     }
