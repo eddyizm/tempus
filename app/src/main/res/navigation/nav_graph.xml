@@ -254,11 +254,6 @@
         android:label="AllSongsFragment"
         tools:layout="@layout/fragment_song_list_page" />
     <fragment
-        android:id="@+id/artistAllSongsFragment"
-        android:name="com.eddyizm.tempus.ui.fragment.ArtistAllSongsFragment"
-        android:label="ArtistAllSongsFragment"
-        tools:layout="@layout/fragment_song_list_page" />
-    <fragment
         android:id="@+id/albumListPageFragment"
         android:name="com.eddyizm.tempus.ui.fragment.AlbumListPageFragment"
         android:label="AlbumListPageFragment"
