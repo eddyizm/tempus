@@ -14,11 +14,14 @@ import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.IndexID3;
 import com.eddyizm.tempus.subsonic.models.ResponseStatus;
 import com.eddyizm.tempus.util.Constants.SeedType;
+import com.eddyizm.tempus.util.Preferences;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -47,6 +50,17 @@ public class ArtistRepository {
     public void getArtistAllSongs(String artistId,
                                   boolean includeAllAlbumTracksWhenNoOwnTracks,
                                   ArtistSongsCallback callback) {
+        getArtistAllSongs(artistId, null, includeAllAlbumTracksWhenNoOwnTracks, callback);
+    }
+
+    /**
+     * Collects all songs for an artist. When an active music-library filter is set, songs are
+     * collected through folder-aware search3 paging; otherwise the album-walk path is used.
+     */
+    public void getArtistAllSongs(String artistId,
+                                  String artistNameHint,
+                                  boolean includeAllAlbumTracksWhenNoOwnTracks,
+                                  ArtistSongsCallback callback) {
         Log.d("ArtistSync", "Getting albums for artist: " + artistId);
 
         // Get the artist info first, which contains the albums
@@ -59,13 +73,21 @@ public class ArtistRepository {
                         if (response.isSuccessful() && response.body() != null &&
                             response.body().getSubsonicResponse().getArtist() != null) {
 
-                            List<AlbumID3> albums = response.body().getSubsonicResponse().getArtist().getAlbums();
+                            com.eddyizm.tempus.subsonic.models.ArtistWithAlbumsID3 artist = response.body().getSubsonicResponse().getArtist();
+                            List<AlbumID3> albums = artist.getAlbums();
                             Log.d("ArtistSync", "Got albums directly: " + (albums != null ? albums.size() : 0));
 
+                            String targetName = artist.getName() != null && !artist.getName().isEmpty()
+                                    ? artist.getName()
+                                    : artistNameHint;
+
+                            if (isMusicFolderFilterActive()) {
+                                collectArtistSongsBySearch(albums, artistId, targetName,
+                                        includeAllAlbumTracksWhenNoOwnTracks, callback);
+                                return;
+                            }
+
                             if (albums != null && !albums.isEmpty()) {
-                                // Pass target artist id and name so we can filter compilation tracks
-                                ArtistID3 artist = response.body().getSubsonicResponse().getArtist();
-                                String targetName = artist != null ? artist.getName() : null;
                                 fetchAllAlbumSongsWithCallback(albums, artistId, targetName,
                                         includeAllAlbumTracksWhenNoOwnTracks, callback);
                             } else {
@@ -84,6 +106,63 @@ public class ArtistRepository {
                         callback.onFailed(new ArrayList<>());
                     }
                 });
+    }
+
+    private static boolean isMusicFolderFilterActive() {
+        String musicFolderId = Preferences.getActiveMusicFolderId();
+        return musicFolderId != null && !musicFolderId.isEmpty();
+    }
+
+    /**
+     * Folder-filtered collection. Uses search3 (which applies the active music folder) so only
+     * songs from the selected library are returned.
+     */
+    private void collectArtistSongsBySearch(List<AlbumID3> albums,
+                                            String targetArtistId,
+                                            String targetArtistName,
+                                            boolean includeAllAlbumTracksWhenNoOwnTracks,
+                                            ArtistSongsCallback callback) {
+        SearchingRepository searchingRepository = new SearchingRepository();
+        String query = targetArtistName != null ? targetArtistName.trim() : "";
+
+        if (!query.isEmpty()) {
+            searchingRepository.collectSongPages(query, 500,
+                    song -> isCreditedToArtist(song, targetArtistId, targetArtistName),
+                    matches -> {
+                        if (!matches.isEmpty() || !includeAllAlbumTracksWhenNoOwnTracks) {
+                            callback.onSongsCollected(matches);
+                            return;
+                        }
+                        collectFallbackArtistSongsBySearch(searchingRepository, albums, targetArtistId, targetArtistName, callback);
+                    });
+        } else {
+            collectFallbackArtistSongsBySearch(searchingRepository, albums, targetArtistId, targetArtistName, callback);
+        }
+    }
+
+    private void collectFallbackArtistSongsBySearch(SearchingRepository searchingRepository,
+                                                    List<AlbumID3> albums,
+                                                    String targetArtistId,
+                                                    String targetArtistName,
+                                                    ArtistSongsCallback callback) {
+        Set<String> creditedAlbumIds = new HashSet<>();
+        if (albums != null) {
+            for (AlbumID3 album : albums) {
+                if (album != null && album.getId() != null
+                        && isCreditedToArtist(album, targetArtistId, targetArtistName)) {
+                    creditedAlbumIds.add(album.getId());
+                }
+            }
+        }
+
+        if (creditedAlbumIds.isEmpty()) {
+            callback.onSongsCollected(new ArrayList<>());
+            return;
+        }
+
+        searchingRepository.collectSongPages("", 500,
+                song -> song.getAlbumId() != null && creditedAlbumIds.contains(song.getAlbumId()),
+                callback::onSongsCollected);
     }
 
     private void fetchAllAlbumSongsWithCallback(List<AlbumID3> albums,

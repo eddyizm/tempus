@@ -25,10 +25,13 @@ import com.eddyizm.tempus.ui.fragment.SearchFragment;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -61,14 +64,14 @@ public class SearchingRepository {
     }
 
     /**
-     * Fetches one ordered page of every song via search3 with an empty query. The callback
-     * always fires, including on HTTP/network failure, so screens with loading state can
-     * reliably settle. SearchingClient applies the active music-folder filter on each call.
+     * Fetches one ordered page of song results via search3. The callback always fires,
+     * including on HTTP/network failure, so callers can reliably settle loading state.
+     * SearchingClient applies the active music-folder filter on each call.
      */
-    public void fetchAllSongsPage(int offset, int limit, Consumer<List<Child>> callback) {
+    public void searchSongsPage(String query, int offset, int limit, Consumer<List<Child>> callback) {
         App.getSubsonicClientInstance(false)
                 .getSearchingClient()
-                .search3("", limit, offset, 0, 0, 0, 0)
+                .search3(query != null ? query : "", limit, offset, 0, 0, 0, 0)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
@@ -87,6 +90,47 @@ public class SearchingRepository {
                         callback.accept(new ArrayList<>());
                     }
                 });
+    }
+
+    /**
+     * Fetches one ordered page of every song via search3 with an empty query.
+     */
+    public void fetchAllSongsPage(int offset, int limit, Consumer<List<Child>> callback) {
+        searchSongsPage("", offset, limit, callback);
+    }
+
+    /**
+     * Collects song pages until the server returns a short/empty page (or fails). Songs are
+     * deduped by id and optionally filtered by {@code include}. Always completes.
+     */
+    public void collectSongPages(String query, int pageSize, Predicate<Child> include, Consumer<List<Child>> callback) {
+        collectSongPages(query, pageSize, 0, include, new ArrayList<>(), new HashSet<>(), callback);
+    }
+
+    private void collectSongPages(String query, int pageSize, int offset,
+                                  Predicate<Child> include,
+                                  List<Child> out,
+                                  Set<String> seenIds,
+                                  Consumer<List<Child>> callback) {
+        searchSongsPage(query, offset, pageSize, songs -> {
+            boolean hasResults = songs != null && !songs.isEmpty();
+            if (hasResults) {
+                for (Child song : songs) {
+                    if (song == null || song.getId() == null) continue;
+                    if (!seenIds.add(song.getId())) continue;
+                    if (include == null || include.test(song)) {
+                        out.add(song);
+                    }
+                }
+            }
+
+            // A short/empty page means exhausted; failure also arrives as an empty list.
+            if (hasResults && songs.size() == pageSize) {
+                collectSongPages(query, pageSize, offset + pageSize, include, out, seenIds, callback);
+            } else {
+                callback.accept(out);
+            }
+        });
     }
 
     @UnstableApi
