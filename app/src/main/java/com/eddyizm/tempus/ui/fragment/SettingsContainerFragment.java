@@ -788,7 +788,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     }
 
     private void actionRunIntroduction() {
-        findPreference("run_introduction").setOnPreferenceClickListener(preference -> {
+        findPreference("introduction").setOnPreferenceClickListener(preference -> {
             Preferences.setFirstSetup(true);
             Intent intent = new Intent(requireActivity(), LoginActivity.class);
             intent.putExtra("HIDE_TAB_LAYOUT", false);
