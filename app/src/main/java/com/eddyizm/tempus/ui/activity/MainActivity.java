@@ -150,12 +150,6 @@ public class MainActivity extends BaseActivity {
         fixUpEdgeToEdge();
         super.onCreate(savedInstanceState);
 
-        if (Preferences.isFirstSetup()) {
-            startActivity(new Intent(this, LoginActivity.class));
-            finish();
-            return;
-        }
-
         bind = ActivityMainBinding.inflate(getLayoutInflater());
         View view = bind.getRoot();
         setContentView(view);
@@ -169,6 +163,11 @@ public class MainActivity extends BaseActivity {
         isLandscape = (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
 
         init();
+        if (Preferences.isFirstSetup()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         setupLoginRedirection(savedInstanceState != null);
         toggleNavigationDrawerLockOnOrientationChange();
         checkConnectionType();
