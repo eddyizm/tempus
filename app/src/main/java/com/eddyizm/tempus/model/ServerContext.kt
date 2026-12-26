@@ -9,4 +9,9 @@ data class ServerContext(
     val addresses: List<String?>,
     /** The user's raw custom headers text, see [CustomHeaders][com.eddyizm.tempus.util.CustomHeaders]. */
     val customHeaders: String?,
+    val username: String? = null,
+    val password: String? = null,
+    val basicAuth: Boolean = false,
+    val proxyUsername: String? = null,
+    val proxyPassword: String? = null,
 )

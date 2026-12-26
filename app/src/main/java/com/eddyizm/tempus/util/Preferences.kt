@@ -27,6 +27,9 @@ object Preferences {
     private const val LOW_SECURITY = "low_security"
     private const val CLIENT_CERT = "client_cert"
     private const val CUSTOM_HEADERS = "custom_headers"
+    private const val BASIC_AUTH = "basic_auth"
+    private const val PROXY_USERNAME = "proxy_username"
+    private const val PROXY_PASSWORD = "proxy_password"
     private const val BATTERY_OPTIMIZATION = "battery_optimization"
     private const val SERVER_ID = "server_id"
     private const val OPEN_SUBSONIC = "open_subsonic"
@@ -365,6 +368,36 @@ object Preferences {
     @JvmStatic
     fun setCustomHeaders(customHeaders: String?) {
         App.getInstance().preferences.edit().putString(CUSTOM_HEADERS, customHeaders).apply()
+    }
+
+    @JvmStatic
+    fun isBasicAuth(): Boolean {
+        return App.getInstance().preferences.getBoolean(BASIC_AUTH, false)
+    }
+
+    @JvmStatic
+    fun setBasicAuth(isBasicAuth: Boolean) {
+        App.getInstance().preferences.edit().putBoolean(BASIC_AUTH, isBasicAuth).apply()
+    }
+
+    @JvmStatic
+    fun getProxyUsername(): String? {
+        return App.getInstance().preferences.getString(PROXY_USERNAME, null)
+    }
+
+    @JvmStatic
+    fun setProxyUsername(proxyUsername: String?) {
+        App.getInstance().preferences.edit().putString(PROXY_USERNAME, proxyUsername).apply()
+    }
+
+    @JvmStatic
+    fun getProxyPassword(): String? {
+        return App.getInstance().preferences.getString(PROXY_PASSWORD, null)
+    }
+
+    @JvmStatic
+    fun setProxyPassword(proxyPassword: String?) {
+        App.getInstance().preferences.edit().putString(PROXY_PASSWORD, proxyPassword).apply()
     }
 
     @JvmStatic

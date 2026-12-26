@@ -2,6 +2,7 @@ package com.eddyizm.tempus.util
 
 import android.util.Log
 import com.eddyizm.tempus.model.ServerContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -13,7 +14,7 @@ import java.util.function.Consumer
  * Adds headers to requests sent to the signed-in server, for example `Authorization` for basic
  * auth. Register one with [ServerHeaders.register].
  *
- * A source is only called for URLs on the server's own origin. Whatever it returns is validated
+ * A source is only called for `https` URLs on the server's origin. Whatever it returns is validated
  * like user-entered custom headers, so it doesn't need to repeat those checks.
  */
 fun interface HeaderSource {
@@ -23,7 +24,7 @@ fun interface HeaderSource {
 /**
  * Works out which headers a request to the signed-in server gets, and attaches them.
  *
- * Headers from every registered [HeaderSource] (e.g. basic auth) are merged first, in registration
+ * On `https` URLs, headers from every registered [HeaderSource] are merged first, in registration
  * order. The user's custom headers are applied last, so they override anything else. Header
  * names are compared case-insensitively.
  *
@@ -75,14 +76,18 @@ object ServerHeaders {
         if (testServer === server) testServer = null
     }
 
+    @JvmStatic
+    fun isHttps(url: String?): Boolean = url?.trim()?.toHttpUrlOrNull()?.isHttps == true
+
     /** Merged headers for [url] if it belongs to [server], otherwise empty. */
     @JvmStatic
     fun getHeadersForUrl(url: String?, server: ServerContext): Map<String, String> {
-        if (sources.isEmpty() && server.customHeaders.isNullOrBlank()) return emptyMap()
+        val sourcesForUrl = if (isHttps(url)) sources else emptyList()
+        if (sourcesForUrl.isEmpty() && server.customHeaders.isNullOrBlank()) return emptyMap()
         if (!CustomHeaders.isServerOrigin(url, server.addresses)) return emptyMap()
 
         val merged = LinkedHashMap<String, String>()
-        for (source in sources) {
+        for (source in sourcesForUrl) {
             val headers = try {
                 source.getHeaders(server)
             } catch (e: Exception) {
@@ -130,7 +135,12 @@ object ServerHeaders {
                 Preferences.getServer(),
                 Preferences.getLocalAddress()
             ),
-            customHeaders = raw
+            customHeaders = raw,
+            username = Preferences.getUser(),
+            password = Preferences.getPassword(),
+            basicAuth = Preferences.isBasicAuth(),
+            proxyUsername = Preferences.getProxyUsername(),
+            proxyPassword = Preferences.getProxyPassword()
         )
     }
 
