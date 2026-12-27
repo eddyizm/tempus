@@ -214,7 +214,7 @@ Tap the artwork to show four buttons over it, and tap again to hide them.
 
 Below the playback controls is a row of buttons.
 
-- **Devices** lets you pick where the music plays, see [Playing on another device](#playing-on-another-device). While it plays on a network speaker or a TV, that device's name shows under the button.
+- **Devices** lets you pick where the music plays, see [Playing on another device](#playing-on-another-device). While it plays on a network speaker, a TV or another phone, that device's name shows under the button.
 - **Sleep timer** stops playback after 5 to 60 minutes, after a number of minutes you type in, or at the end of the current track. The volume fades out before playback pauses. While a timer is set, the time left shows under the button, and tapping it again lets you cancel.
 - **Lyrics** slides over to the lyrics. Tap it again or swipe back to return.
 - **Queue** opens the queue.
@@ -287,6 +287,8 @@ Turn on **Auto-download played tracks** under **Settings → Data** to save elig
 
 When you open Tempus again, your queue comes back with the track you were on, paused where you stopped.
 
+The same works without opening the app: pressing Play on a headset, in the car or on the media player in Android's notification shade continues that queue where you stopped, even after Android has closed Tempus in the background.
+
 Podcast episodes, audiobooks and music tracks longer than 10 minutes also keep their spot after you move on to something else. Tempus saves it when you pause, when you switch tracks, and every 15 seconds while playing. These tracks are listed under **Continue listening** on the Music tab of Home, newest first, each with its cover, title, album and the time it resumes at. Tap one to play it from that spot, with the rest of its album after it. The row is hidden while it is empty.
 
 The spot is also saved as a bookmark on your server, if the server supports bookmarks, so the row also shows tracks you stopped on another device with the same account, and bookmarks made by other apps. A track leaves the row when it plays through to the next one.
@@ -305,6 +307,12 @@ The spot is also saved as a bookmark on your server, if the server supports book
 ## Playing on another device
 
 Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap **Devices** in the toolbar or at the bottom of the expanded player and pick the device. The queue moves to it with the position and the play state while the app keeps the controls. On the GitHub build Chromecast devices are listed with the network renderers under **Speakers and TVs**.
+
+On Android 11 and newer the renderers can also appear in Android's own output switcher. Turn on **Show in Android's output switcher** under **UPnP / DLNA renderers** in the settings and restart Tempus. It is off by default, because on phones with Google Play services Google then searches for cast devices for a few seconds whenever Tempus is opened, on the degoogled build too. The output switcher is the device chip on the media player in the notification shade, next to the phone and Bluetooth devices. From there you can start casting or move straight from one renderer to another without opening the app, and the switcher names the renderer as the output while it plays. Picking the phone or a Bluetooth device there brings the music back and it keeps playing, as switching between Android's own outputs does. Stopping the cast, with the stop button in the switcher or by picking **This device** in the app, pauses it instead. Turning UPnP off in the settings removes the renderers from the switcher too.
+
+On Android 11 to 14, Android can start Tempus again in the background after a force stop while this setting is on.
+
+On Samsung phones the switcher only lists the renderers before anything plays on them when Tempus is set to **Casting** in the phone's Google Cast playback settings. Pick it there once.
 
 <p align="left">
     <img src="mockup/usage/toolbar_github.png" width=400 style="margin-right:16px;">
@@ -345,11 +353,11 @@ A paired controller does not need pairing opened again. To remove one, tap it un
 
 **Playing on the receiver**
 
-Tap the device icon on the mini player, or **Play on…** in the expanded player or its overflow menu, and pick the receiver. The normal player then shows **Playing on** and the receiver's name, and its playback controls, shuffle, repeat, speed, seeking from the lyrics and the sleep timer all act on the receiver. The volume keys change the receiver's volume. With the screen off or Tempus in the background, that works only while Android keeps Tempus running and sends the keys to it. Audio effects are set on the receiver itself.
+Tap **Devices** in the toolbar or the expanded player, or **Play on…** in the player's overflow menu, and pick the receiver under **Tempus players**. The Devices button in the normal player then shows the receiver's name under it, and the player's playback controls, shuffle, repeat, speed, seeking from the lyrics and the sleep timer all act on the receiver. The volume keys change the receiver's volume. With the screen off or Tempus in the background, that works only while Android keeps Tempus running and sends the keys to it. Audio effects are set on the receiver itself.
 
 While a receiver is selected, **Play**, **Add to queue** and **Play next** in the library send music to it, albums and playlists included. Adding to an empty receiver queue loads it without starting playback. **Queue** shows the receiver's queue, where you can tap to play or pause, swipe to remove, drag to reorder, and use the menu to shuffle or clear the upcoming tracks, or save the whole queue as a playlist. The controller's own queue is left as it was.
 
-Tap the device button again to go back. The receiver keeps playing, and the controller does not start playing on its own.
+To go back, open **Devices** and tap **This device**. The receiver keeps playing, and the controller does not start playing on its own.
 
 **Limits**
 

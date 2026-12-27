@@ -8,6 +8,7 @@ import android.content.ServiceConnection;
 import android.content.res.Resources;
 import android.media.audiofx.AudioEffect;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -341,6 +342,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         checkEqualizerBands();
         checkMusicLibrary();
         checkLanPlayback();
+        checkUpnpOutputSwitcher();
 
         if (!searchQuery.isEmpty()) {
             filterPreferences(screen);
@@ -672,6 +674,12 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private void checkLanPlayback() {
         Preference lanPref = findPreference("lan_playback");
         if (lanPref != null) lanPref.setVisible(Preferences.isLanRemoteEnabled());
+    }
+
+    // Apps can only offer routes to the system from Android 11.
+    private void checkUpnpOutputSwitcher() {
+        Preference switcherPref = findPreference(Preferences.UPNP_OUTPUT_SWITCHER_ENABLED);
+        if (switcherPref != null) switcherPref.setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R);
     }
 
     private void actionLanRemote() {

@@ -102,6 +102,10 @@ class UpnpPlayerQueueTest {
                     nextUris += body.substringAfter("<NextURI>").substringBefore("</NextURI>").replace("&amp;", "&")
                     SystemClock.sleep(delayNextUriMs)
                 }
+                if (action == "Seek" && followsSeeks && seeksToIgnore.getAndDecrement() <= 0) {
+                    val body = Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
+                    reportedRelTime = body.substringAfter("<Target>").substringBefore("</Target>")
+                }
                 if (action == "GetPositionInfo") SystemClock.sleep(delayPositionInfoMs)
                 if (action == "GetPositionInfo") {
                     holdPolls?.let { pollHeld.countDown(); it.await(5, TimeUnit.SECONDS) }
@@ -164,6 +168,8 @@ class UpnpPlayerQueueTest {
         return "00:%02d:%02d".format(seconds / 60, seconds % 60)
     }
     @Volatile private var reportedRelTime = "00:00:05"
+    @Volatile private var followsSeeks = false
+    private val seeksToIgnore = AtomicInteger()
     @Volatile private var reportedState = "PLAYING"
     @Volatile private var stoppedPollsAfterHandover = 0
     private val stoppedPolls = AtomicInteger()
@@ -222,6 +228,8 @@ class UpnpPlayerQueueTest {
         reportedDuration = "00:03:00"
         relTimeCountingFrom = null
         relTimeLagMs = 0L
+        followsSeeks = false
+        seeksToIgnore.set(0)
         delayPositionInfoMs = 0L
         delayNextUriMs = 0L
         stoppedPollsAfterHandover = 0
@@ -435,6 +443,39 @@ class UpnpPlayerQueueTest {
     }
 
     @Test
+    fun aRendererThatEscapesTrackUriOnceTooOftenIsNotHandedOursAgain() {
+        // upmpdcli 1.9.5 (moOde) holds TrackURI with a literal "&amp;", so it arrives escaped twice.
+        val url = "http://192.0.2.50:4533/rest/stream?u=user&s=salt&id=1"
+        reportedTrackUri = url.replace("&", "&amp;")
+        onMain {
+            player.setMediaItems(listOf(itemAt(1).buildUpon().setUri(url).build()), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        // Past HANDOVER_WAIT_MS and the poll after it, where the second handover used to come.
+        SystemClock.sleep(13_000)
+
+        assertEquals("the track was handed over again: $handovers", listOf(url), handovers)
+        assertEquals("track-1", onMainGet { player.currentMediaItem?.mediaId })
+    }
+
+    @Test
+    fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsNotHandedOursAgain() {
+        val url = "http://192.0.2.50/rock&amp;roll?id=1"
+        reportedTrackUri = url
+        onMain {
+            player.setMediaItems(listOf(itemAt(1).buildUpon().setUri(url).build()), 0, 0L)
+            player.playWhenReady = true
+        }
+        assertTrue("never reached ready", awaitState(Player.STATE_READY))
+
+        SystemClock.sleep(13_000)
+
+        assertEquals("the track was handed over again: $handovers", listOf(url), handovers)
+    }
+
+    @Test
     fun aRendererThatReportsNoLengthStillShowsTheServers() {
         // The Yamaha R-N600A answers 0:00:00 for TrackDuration the whole time.
         reportedDuration = "00:00:00"
@@ -595,6 +636,7 @@ class UpnpPlayerQueueTest {
 
     /** The fake renderer as Kodi, which starts a track it is handed without waiting for Play. */
     private fun actAsKodi() {
+        followsSeeks = true
         device = UpnpDevice.parseDescription(
             description.replace(
                 "<friendlyName>Fake Renderer</friendlyName>",
@@ -654,6 +696,95 @@ class UpnpPlayerQueueTest {
         assertEquals("handovers: $sent", 1, sent.count { it == "SetAVTransportURI" })
         assertEquals("plays: $sent", 1, sent.count { it == "Play" })
         assertEquals("seeks: $sent", 1, sent.count { it == "Seek" })
+    }
+
+    /** Kodi answers a Seek sent while it is still opening the stream with OK, and starts at the beginning. */
+    @Test
+    fun aSeekKodiIgnoredIsSentAgain() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        seeksToIgnore.set(1)
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 30_000L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(3000)
+
+        assertEquals("seeks: $actions", 2, actions.count { it == "Seek" })
+        val position = onMainGet { player.currentPosition }
+        assertTrue("the start position was lost: $position", position >= 29_000L)
+    }
+
+    @Test
+    fun aTrackTappedOnKodiIsNotSentBackToItsBeginning() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 0L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(3000)
+        actions.clear()
+
+        // The way the app plays a tapped song: a new queue, then a seek to the song's beginning.
+        onMain {
+            player.setMediaItems(listOf(itemAt(2), itemAt(3)), 0, 0L)
+            player.prepare()
+            player.seekTo(0, 0L)
+            player.play()
+        }
+        SystemClock.sleep(3000)
+
+        assertEquals("the tapped track was not handed over: $handovers", urlAt(2), handovers.last())
+        assertFalse("a track already at its beginning was sent back there: $actions", actions.contains("Seek"))
+    }
+
+    @Test
+    fun kodiFarPastThePositionIsSentBackToIt() {
+        actAsKodi()
+        reportedRelTime = "00:01:30"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 30_000L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(2500)
+
+        assertEquals("seeks: $actions", 1, actions.count { it == "Seek" })
+        assertEquals("00:00:30", reportedRelTime)
+    }
+
+    @Test
+    fun aPauseRightAfterAStationStartsOnKodiDoesNotWait() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        reportedDuration = "00:00:00"
+        val station = MediaItem.Builder().setMediaId("ir-1").setUri("http://192.0.2.60:8000/live").build()
+        onMain {
+            player.setMediaItems(listOf(station), 0, 30_000L)
+            player.playWhenReady = true
+            player.playWhenReady = false
+        }
+        SystemClock.sleep(1500)
+
+        assertTrue("the pause waited behind the start: $actions", actions.contains("Pause"))
+        assertFalse("a station was seeked: $actions", actions.contains("Seek"))
+    }
+
+    @Test
+    fun kodiIsNotSeekedBeforeItKnowsTheLength() {
+        actAsKodi()
+        reportedRelTime = "00:00:00"
+        reportedDuration = "00:00:00"
+        onMain {
+            player.setMediaItems(listOf(itemAt(1)), 0, 30_000L)
+            player.playWhenReady = true
+        }
+        SystemClock.sleep(1000)
+        assertFalse("a seek was sent to a stream still opening: $actions", actions.contains("Seek"))
+
+        reportedDuration = "00:03:00"
+        SystemClock.sleep(1500)
+        assertEquals("seeks: $actions", 1, actions.count { it == "Seek" })
     }
 
     /** A Play on Kodi's remote after a track change while paused plays the track picked in the app. */

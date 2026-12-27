@@ -31,6 +31,7 @@ import com.eddyizm.tempus.util.FavoriteRegistry
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import retrofit2.Call
 import retrofit2.Callback
@@ -523,6 +524,26 @@ open class BaseSessionCallback(
                 SessionResult(SessionError(SessionError.ERROR_NOT_SUPPORTED, customCommand.customAction))
             )
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Playback resumption: a Play from a headset, the car or the system's media controls
+    // while the queue is empty, mostly after Android stopped the app (ResumeButtonReceiver).
+    // ─────────────────────────────────────────────────────────────
+
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        return Futures.transform(
+            service.loadStoredQueue(),
+            { stored ->
+                checkNotNull(stored) { "No saved queue to resume" }
+                MediaSession.MediaItemsWithStartPosition(stored.items, stored.startIndex, stored.startPositionMs)
+            },
+            MoreExecutors.directExecutor()
+        )
     }
 
     // ─────────────────────────────────────────────────────────────

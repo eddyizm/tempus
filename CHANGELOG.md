@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.35.0](https://github.com/eddyizm/tempus/releases/tag/v4.35.0) (2026-12-22)
+## What's Changed
+* Fix hardcoded Add new server label by @Flashlab2 in https://github.com/eddyizm/tempus/pull/1423
+* fix #1381: read a Yamaha GetPositionInfo reply with unescaped ampersands by @RubenAgudo in https://github.com/eddyizm/tempus/pull/1384
+* feat: Cover art cache by @eddyizm in https://github.com/eddyizm/tempus/pull/1397
+* fix: search songs list cut off after a search with no results by @herrerad85 in https://github.com/eddyizm/tempus/pull/1407
+* fix: deleted playlists stay on the library screen by @herrerad85 in https://github.com/eddyizm/tempus/pull/1429
+* fix: cast keeps the next song on the public url after a wifi drop by @herrerad85 in https://github.com/eddyizm/tempus/pull/1433
+* feat: add icons to bottom sheets menu by @MisterrChicken in https://github.com/eddyizm/tempus/pull/1399
+* fix: no queue in android auto by @herrerad85 in https://github.com/eddyizm/tempus/pull/1406
+* Add Dutch (nl) localization by @Flashlab2 in https://github.com/eddyizm/tempus/pull/1424
+* feat: show current server information in settings by @staticdev in https://github.com/eddyizm/tempus/pull/1435
+* White text in README logo when dark theme is active by @mikaeldui in https://github.com/eddyizm/tempus/pull/1450
+* fix: auto-download-cover-art-regresion by @eddyizm in https://github.com/eddyizm/tempus/pull/1445
+* refactor: move cast and upnp behind one playback output by @herrerad85 in https://github.com/eddyizm/tempus/pull/1451
+* feat: add a devices sheet for choosing where music plays by @herrerad85 in https://github.com/eddyizm/tempus/pull/1452
+
+## New Contributors
+* @Flashlab2 made their first contribution in https://github.com/eddyizm/tempus/pull/1423
+* @staticdev made their first contribution in https://github.com/eddyizm/tempus/pull/1435
+
+**Full Changelog**: https://github.com/eddyizm/tempus/compare/v4.34.0...v4.35.0
+
 ## [4.34.0](https://github.com/eddyizm/tempus/releases/tag/v4.34.0) (2026-12-09)
 ## What's Changed
 * fix: mTLS certificate window does not appear by @tvillega in https://github.com/eddyizm/tempus/pull/1338

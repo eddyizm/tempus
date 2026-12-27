@@ -254,6 +254,92 @@ class UpnpControlPointTest {
     }
 
     @Test
+    fun aTrackUriEscapedOnceTooManyComesBackAsTheUrlThatWasHandedOver() {
+        // upmpdcli 1.9.5: TrackURI holds a literal "&amp;" and is escaped again on the wire.
+        val response = """
+            <?xml version="1.0"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:03:24</TrackDuration>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;amp;s=salt&amp;amp;t=token&amp;amp;id=abc</TrackURI>
+                  <RelTime>0:00:05</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+
+        val parsed = UpnpControlPoint.parseSoapResponse(response, "GetPositionInfo").getValue("TrackURI")
+
+        assertEquals("http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;t=token&amp;id=abc", parsed)
+        assertEquals(
+            "http://192.0.2.5:4533/rest/stream?u=user&s=salt&t=token&id=abc",
+            UpnpControlPoint.decodeOnceMore(parsed)
+        )
+    }
+
+    @Test
+    fun aDoubleEscapedTrackUriFromPositionInfoIsMatchedToTheUrlHandedOver() {
+        // upmpdcli 1.9.5 (moOde): the TrackURI it holds has a literal "&amp;", escaped again on the wire.
+        val location = "http://192.0.2.10:1549/"
+        val handedOver = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&t=token&id=abc"
+        val reply = """
+            <?xml version="1.0"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+              <s:Body>
+                <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                  <Track>1</Track>
+                  <TrackDuration>0:03:24</TrackDuration>
+                  <TrackURI>http://192.0.2.5:4533/rest/stream?u=user&amp;amp;s=salt&amp;amp;t=token&amp;amp;id=abc</TrackURI>
+                  <RelTime>0:00:05</RelTime>
+                </u:GetPositionInfoResponse>
+              </s:Body>
+            </s:Envelope>
+        """.trimIndent()
+        val device = UpnpDevice.parseDescription(relativeDescription, location).single()
+        val controlPoint = UpnpControlPoint(clientAnswering(mapOf("${location}AVTransport/control.xml" to reply)))
+
+        val reported = controlPoint.positionInfo(device).getValue("TrackURI")
+
+        // positionInfo passes the renderer's value on as parsed, and the player reads it as ours.
+        assertEquals(handedOver.replace("&", "&amp;"), reported)
+        assertEquals(handedOver, UpnpControlPoint.matchReportedUrl(reported, setOf(handedOver)))
+    }
+
+    @Test
+    fun aTrackUriEscapedOnceTooManyIsReadAsTheUrlHandedOver() {
+        val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
+        val reported = "http://192.0.2.5:4533/rest/stream?u=user&amp;s=salt&amp;id=abc"
+        assertEquals(ours, UpnpControlPoint.matchReportedUrl(reported, setOf(ours)))
+    }
+
+    @Test
+    fun aCorrectlyReportedUrlWithEntityTextOfItsOwnIsKept() {
+        val station = "http://192.0.2.5/rock&amp;roll"
+        assertEquals(station, UpnpControlPoint.matchReportedUrl(station, setOf(station)))
+    }
+
+    @Test
+    fun aForeignUrlIsLeftAsReported() {
+        val ours = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc"
+        val foreign = "http://192.0.2.9/other?a=1&amp;b=2"
+        assertEquals(foreign, UpnpControlPoint.matchReportedUrl(foreign, setOf(ours)))
+    }
+
+    @Test
+    fun aCorrectlyReportedTrackUriIsLeftAlone() {
+        val url = "http://192.0.2.5:4533/rest/stream?u=user&s=salt&id=abc%26def"
+        assertEquals(url, UpnpControlPoint.decodeOnceMore(url))
+        assertEquals(url, UpnpControlPoint.matchReportedUrl(url, setOf(url)))
+    }
+
+    @Test
+    fun anExtraDecodeIsExactlyOneLevel() {
+        assertEquals("a&lt;b", UpnpControlPoint.decodeOnceMore("a&amp;lt;b"))
+    }
+
+    @Test
     fun aRefusalCarriesItsCodeSoTheCallerCanTellRefusedApartFromUnsupported() {
         val fault = """
             <?xml version="1.0"?>

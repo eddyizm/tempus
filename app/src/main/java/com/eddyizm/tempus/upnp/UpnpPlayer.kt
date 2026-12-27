@@ -739,6 +739,8 @@ class UpnpPlayer(
 
     // A WiiM Pro ignores a Seek sent right after Play, so this waits for playing, up to a cap.
     private fun seekOnceStarted(positionMs: Long): Boolean {
+        // A station has no length to wait for on Kodi, and a pause would wait behind it.
+        if (isKodi && isStation(currentEntry())) return false
         val generation = loadGeneration
         val deadline = SystemClock.elapsedRealtime() + SEEK_WAIT_MS
         while (generation == loadGeneration && !released && SystemClock.elapsedRealtime() < deadline) {
@@ -750,7 +752,38 @@ class UpnpPlayer(
             if (state == "PLAYING") break
             SystemClock.sleep(SEEK_WAIT_POLL_MS)
         }
+        if (isKodi) return seekUntilTaken(positionMs, generation, deadline)
         return generation == loadGeneration && !released && seekOrKeepPlaying(positionMs)
+    }
+
+    /**
+     * Kodi reports playing before it has opened the stream, and answers a Seek sent then with OK but ignores it.
+     * So this waits for the track's length, then sends the Seek until Kodi plays there. None is sent when it
+     * already does, or a track tapped while casting jumps back to its beginning.
+     */
+    private fun seekUntilTaken(positionMs: Long, generation: Long, deadline: Long): Boolean {
+        var sent = false
+        while (generation == loadGeneration && !released && SystemClock.elapsedRealtime() < deadline) {
+            val position = try {
+                controlPoint.positionInfo(device)
+            } catch (e: Exception) {
+                break
+            }
+            // Kodi still names the track before for about a second after a handover.
+            val trackUri = position["TrackURI"]
+            val opened = (asMillis(position["TrackDuration"]) ?: 0L) > 0L &&
+                (trackUri.isNullOrBlank() || trackUri == rendererUrl)
+            if (opened) {
+                val reading = asMillis(position["RelTime"])
+                if (reading != null && abs(reading - positionMs) < REBASE_MS) return true
+                if (!seekOrKeepPlaying(positionMs)) return false
+                sent = true
+            }
+            SystemClock.sleep(if (opened) SEEK_CHECK_MS else SEEK_WAIT_POLL_MS)
+        }
+        if (generation != loadGeneration || released) return false
+        // A stream without a length gets the one Seek it always got.
+        return !sent && seekOrKeepPlaying(positionMs)
     }
 
     // Remote error, not network failure, or the service reloads every five seconds forever.
@@ -858,6 +891,7 @@ class UpnpPlayer(
             val sentAt = SystemClock.elapsedRealtime()
             val position = controlPoint.positionInfo(device)
             val arrivedAt = SystemClock.elapsedRealtime()
+            val trackUri = matchToOwnUrls(position["TrackURI"])
             val transport = controlPoint.transportInfo(device)
             failingSince = 0L
 
@@ -869,7 +903,7 @@ class UpnpPlayer(
                     return
                 }
                 // Following the old track loads ours again, and each load queues another switch on Kodi.
-                stillSwitching(position["TrackURI"]) -> return
+                stillSwitching(trackUri) -> return
             }
 
             // Read before this poll's reading, since the reply that catches a handover describes the next track.
@@ -884,8 +918,8 @@ class UpnpPlayer(
             asMillis(position["RelTime"])?.let { takeReading(it, sentAt, arrivedAt) }
             // A stopped LG C1 still reports its last URL, and following it replayed a finished track.
             if (transport["CurrentTransportState"] !in STOPPED_STATES) {
-                position["TrackURI"]?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
-                if (followRenderer(position["TrackURI"], playedMs, lengthMs, endMs)) return
+                trackUri?.takeIf { it.isNotBlank() }?.let { rendererUrl = it }
+                if (followRenderer(trackUri, playedMs, lengthMs, endMs)) return
             }
 
             // TRANSITIONING is also what a renderer answers while failing to fetch, so not started.
@@ -942,6 +976,16 @@ class UpnpPlayer(
             }
         }
         invalidateLater()
+    }
+
+    private fun matchToOwnUrls(reported: String?): String? {
+        if (reported.isNullOrBlank() || '&' !in reported) return reported
+        val own = buildSet {
+            handedOverUrl?.let { add(it) }
+            nextTrackSentFor?.let { add(it) }
+            playlist.forEach { entry -> handoverUrlOf(entry)?.let { add(it) } }
+        }
+        return UpnpControlPoint.matchReportedUrl(reported, own)
     }
 
     /**
@@ -1215,6 +1259,8 @@ class UpnpPlayer(
         private val SEEK_WAIT_MS = TimeUnit.SECONDS.toMillis(5)
 
         private const val SEEK_WAIT_POLL_MS = 200L
+
+        private const val SEEK_CHECK_MS = 500L
 
         private const val DEFAULT_MAX_VOLUME = 100
 

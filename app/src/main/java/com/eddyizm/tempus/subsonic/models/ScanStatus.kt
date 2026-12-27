@@ -7,5 +7,5 @@ import com.google.gson.annotations.SerializedName
 class ScanStatus {
     @SerializedName("scanning")
     var isScanning = false
-    var count: Long? = null
+    var count: Long = 0
 }

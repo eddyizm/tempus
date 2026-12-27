@@ -302,6 +302,13 @@
 
         <SwitchPreference
             android:defaultValue="false"
+            android:dependency="upnp_enabled"
+            android:key="upnp_output_switcher_enabled"
+            android:summary="@string/settings_upnp_output_switcher_summary"
+            android:title="@string/settings_upnp_output_switcher_title" />
+
+        <SwitchPreference
+            android:defaultValue="false"
             android:key="lan_remote_enabled"
             android:summary="@string/settings_lan_remote_summary"
             android:title="@string/lan_title" />

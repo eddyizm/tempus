@@ -58,6 +58,10 @@ class OutputManager(
         resumeOnConnect = false
     }
 
+    override fun onResumePhone(output: PlaybackOutput) {
+        if (!shuttingDown && session.player === phone) phone.play()
+    }
+
     fun release() {
         shuttingDown = true
         phone.removeListener(phoneListener)
