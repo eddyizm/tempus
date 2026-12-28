@@ -103,6 +103,7 @@ The first screen lists your servers. Tap **Open server editor** to add one:
 5. **Set a local URL** is optional and adds a **Local URL** field, see [Home and away addresses](#home-and-away-addresses).
 6. **Client certificate (mTLS)** is optional, for servers that ask for one.
 7. **Custom HTTP headers** is optional, see [Advanced Settings](#advanced-settings).
+8. **Basic auth (reverse proxy login)** is optional, see [Advanced Settings](#advanced-settings).
 
 **Server name**, **User name**, **Password** and **Public URL** are required, and so is **Local URL** once its switch is on. Tap **Create**, then **Go to login** to return to the server list, and tap the server there to log in. If the login fails, Tempus shows the error and you stay on the list.
 
@@ -144,6 +145,29 @@ Devices that fetch the music themselves cannot send them:
 - Local-network playback to another phone running Tempus works only if that phone has the same headers set on its own server entry, because it streams from your server with its own settings.
 
 The values are stored on the device the same way as your password.
+
+#### Basic auth (reverse proxy login)
+
+For servers behind a reverse proxy that asks for a username and password on every request (e.g. Authelia, Authentik, or a password set in nginx, Caddy, Traefik or Apache), enable
+**Basic auth (reverse proxy login)** on the server in the server editor. Tempus then sends an `Authorization: Basic` header to that server.
+
+Tempus sends the server's own user name and password. If the proxy has a different login, turn on **Use a different proxy login** and fill in **Proxy user name** and **Proxy password**.
+
+Authentik needs an app password here, your normal login password is refused. App passwords expire, within a day by default, so have an admin create one with **Expiring** turned off.
+
+Tempus can't answer a second factor prompt, so in Authelia the rule for `/rest/` on your music server has to be one factor. Put that rule first and the rest of the site can stay two factor.
+
+Basic auth needs an `https` Public URL, and the header is never sent over plain `http`. A plain `http` local address is allowed, but it does not get the header.
+
+A custom `Authorization` header set under [Custom HTTP headers](#custom-http-headers) overrides it.
+
+After editing basic auth on the server you are signed in to, sign out and back in for it to take effect.
+
+Chromecast and UPnP/DLNA renderers (see [Playing on another device](#playing-on-another-device)) get a plain stream URL, so they cannot send it and will be refused by a proxy that requires it.
+
+To cast at home, turn on **Set a local URL** for the server and enter an address that goes straight to your music server, not through the proxy, see [Home and away addresses](#home-and-away-addresses). The local address skips the proxy, so **User name** and **Password** have to be your music server login. If they hold your proxy login now, turn on **Use a different proxy login** and move it to **Proxy user name** and **Proxy password**. After you log in, leave the app and come back so it can switch to the local address, and start the music after that, because a queue loaded on the public address keeps its links on a Chromecast.
+
+The proxy password is stored on the device the same way as your password.
 
 [Back to top](#table-of-contents)
 
@@ -329,6 +353,7 @@ The renderer fetches the music from your server itself. Nothing is streamed thro
 - a VPN or mesh network address, a Tailscale or WireGuard address for example, when the renderer is not on that network
 - `localhost` or `127.0.0.1`
 - an address on a different subnet from the renderer, which is easy to end up with when there is a second router
+- an address behind a reverse proxy that asks for its own login, see [Basic auth](#basic-auth-reverse-proxy-login)
 
 Use the address your server has on the same network as the renderer.
 
@@ -434,7 +459,7 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ### Server information
 
-Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. Basic auth shows as **On**, and so does a different proxy login, with its proxy user name. The information is available offline, and the back arrow returns to Settings.
 
 ### Finding a setting
 

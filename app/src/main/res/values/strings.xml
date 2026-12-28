@@ -925,6 +925,10 @@
     <string name="la_server_toast_connection_success">Connected Successfully!</string>
     <string name="la_server_toast_connection_failure">Failed: Invalid server, URL, or credentials</string>
     <string name="la_server_toast_connection_error">Network error:</string>
+    <string name="la_server_toast_unauthorized_basic_auth_off">Something in front of the server refused the login (401). Try basic auth.</string>
+    <string name="la_server_toast_unauthorized_basic_auth_on">The proxy refused the login (401). Check the user name and password.</string>
+    <string name="la_server_toast_unauthorized_basic_auth_not_sent">Something refused the login (401). Basic auth is only sent over https.</string>
+    <string name="la_server_toast_unreadable_reply">Didn\'t understand the server\'s reply. A proxy may be in the way.</string>
     <string name="la_server_switch_plaintext_password">Plaintext passowrd (legacy servers)</string>
     <string name="la_server_switch_local_url">Set a local URL</string>
     <string name="la_server_switch_cert">Client certificate (mTLS)</string>
@@ -932,9 +936,17 @@
     <string name="la_server_address_in_use">In use</string>
     <string name="la_server_information_unavailable">Not available</string>
     <string name="la_server_information_not_configured">Not configured</string>
+    <string name="la_server_information_on">On</string>
+    <string name="la_server_information_proxy_login">Different proxy login</string>
     <string name="la_server_switch_headers">Custom HTTP headers</string>
     <string name="la_server_field_server_headers">One per line, e.g. CF-Access-Client-Id: value</string>
     <string name="error_custom_headers_invalid">Invalid header on line %1$s. Use Name: Value</string>
+    <string name="la_server_switch_basic_auth">Basic auth (reverse proxy login)</string>
+    <string name="la_server_switch_proxy_login">Use a different proxy login</string>
+    <string name="la_server_proxy_login_help">When off, the user name and password above are sent to the proxy</string>
+    <string name="la_server_field_proxy_user">Proxy user name</string>
+    <string name="la_server_field_proxy_pass">Proxy password</string>
+    <string name="la_server_field_basic_auth_https_error">Basic auth needs an https address</string>
 
     <string name="la_theme_title">Choose Accent Color</string>
     <string name="la_theme_description">Style for your app\'s dynamic palette.</string>

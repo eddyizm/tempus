@@ -574,6 +574,9 @@ public class MainActivity extends BaseActivity {
         Preferences.setUser(null);
         Preferences.setClientCert(null);
         Preferences.setCustomHeaders(null);
+        Preferences.setBasicAuth(false);
+        Preferences.setProxyUsername(null);
+        Preferences.setProxyPassword(null);
 
         // TODO Enter all settings to be reset
         Preferences.setOpenSubsonic(false);
