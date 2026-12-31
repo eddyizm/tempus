@@ -28,6 +28,7 @@ object Preferences {
     private const val CLIENT_CERT = "client_cert"
     private const val CUSTOM_HEADERS = "custom_headers"
     private const val BATTERY_OPTIMIZATION = "battery_optimization"
+    private const val IS_FIRST_SETUP = "is_first_setup"
     private const val SERVER_ID = "server_id"
     private const val OPEN_SUBSONIC = "open_subsonic"
     private const val OPEN_SUBSONIC_EXTENSIONS = "open_subsonic_extensions"
@@ -468,6 +469,16 @@ object Preferences {
     @JvmStatic
     fun dontAskForOptimization() {
         App.getInstance().preferences.edit().putBoolean(BATTERY_OPTIMIZATION, false).apply()
+    }
+
+    @JvmStatic
+    fun isFirstSetup(): Boolean {
+        return App.getInstance().preferences.getBoolean(IS_FIRST_SETUP, true)
+    }
+
+    @JvmStatic
+    fun setFirstSetup(isFirstSetup: Boolean) {
+        App.getInstance().preferences.edit().putBoolean(IS_FIRST_SETUP, isFirstSetup).apply()
     }
 
     @JvmStatic

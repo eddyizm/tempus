@@ -619,6 +619,7 @@
     <string name="settings_auto_download_played_tracks_summary">Automatically save played songs for offline playback using current streaming quality settings (download quality settings are ignored to avoid extra data usage).</string>
     <string name="settings_permissions">Permissions</string>
     <string name="settings_backups">Backups</string>
+    <string name="settings_introduction">Run Introduction again</string>
     <string name="settings_export_title">Export settings</string>
     <string name="settings_export_summary">Save your settings to a file. Server logins are not included.</string>
     <string name="settings_import_title">Import settings</string>

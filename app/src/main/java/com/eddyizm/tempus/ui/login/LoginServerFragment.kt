@@ -357,6 +357,7 @@ class LoginServerFragment : Fragment() {
     @OptIn(UnstableApi::class)
     fun initOldLoginButton() {
         binding.goToLoginButton.setOnClickListener {
+            App.getInstance().preferences.edit { putBoolean("is_first_setup", false) }
             requireActivity().finish()
             val tempus = Intent(requireActivity(), MainActivity::class.java).apply {
                 putExtra("LOGIN_ACTIVITY_INTENT", "open_legacy_login_fragment")
@@ -441,6 +442,7 @@ class LoginServerFragment : Fragment() {
         App.getInstance().preferences.edit { putString("local_address", localAddress) }
         App.getInstance().preferences.edit { putString("client_cert", clientCert) }
         App.getInstance().preferences.edit { putString("custom_headers", customHeaders) }
+        App.getInstance().preferences.edit { putBoolean("is_first_setup", false) }
 
         App.getSubsonicClientInstance(true)
 

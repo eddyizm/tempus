@@ -44,7 +44,6 @@ import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.broadcast.receiver.ConnectivityStatusBroadcastReceiver;
 import com.eddyizm.tempus.databinding.ActivityMainBinding;
 import com.eddyizm.tempus.github.utils.UpdateUtil;
-import com.eddyizm.tempus.helper.ThemeHelper;
 import com.eddyizm.tempus.navigation.NavigationController;
 import com.eddyizm.tempus.navigation.NavigationHelper;
 import com.eddyizm.tempus.service.MediaManager;
@@ -56,7 +55,7 @@ import com.eddyizm.tempus.ui.dialog.ConnectionAlertDialog;
 import com.eddyizm.tempus.ui.dialog.GithubTempoUpdateDialog;
 import com.eddyizm.tempus.ui.dialog.ServerUnreachableDialog;
 import com.eddyizm.tempus.ui.fragment.PlayerBottomSheetFragment;
-import com.eddyizm.tempus.ui.fragment.SettingsFragment;
+import com.eddyizm.tempus.ui.login.LoginActivity;
 import com.eddyizm.tempus.util.AssetLinkNavigator;
 import com.eddyizm.tempus.util.AppShortcuts;
 import com.eddyizm.tempus.util.AssetLinkUtil;
@@ -164,6 +163,11 @@ public class MainActivity extends BaseActivity {
         isLandscape = (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
 
         init();
+        if (Preferences.isFirstSetup()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         setupLoginRedirection(savedInstanceState != null);
         toggleNavigationDrawerLockOnOrientationChange();
         checkConnectionType();
@@ -220,6 +224,14 @@ public class MainActivity extends BaseActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (Preferences.isFirstSetup()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+        if (intent.getStringExtra("LOGIN_ACTIVITY_INTENT") != null) {
+            setupLoginActivity(null);
+        }
         maybeSchedulePlaybackIntent(intent);
         consumePendingPlaybackIntent();
         consumePendingNowPlayingIntent();

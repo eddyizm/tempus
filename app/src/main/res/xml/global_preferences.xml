@@ -37,7 +37,12 @@
         <Preference
             android:key="backups"
             android:title="@string/settings_backups"/>
-        
+
+        <Preference
+            android:key="introduction"
+            android:title="@string/settings_introduction"
+            app:persistent="false" />
+
     </com.eddyizm.tempus.util.ClickablePreferenceCategory>
 
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_ui">
