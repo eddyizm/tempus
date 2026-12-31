@@ -181,6 +181,12 @@ Song lists with a sort button (starred tracks, top songs, multi-genre lists and 
 
 The queue button on a song list appends the songs **currently displayed**, in the visible order — including any search filter and sort. It does not fetch more songs from the server and does not start playback; the current track keeps playing. On very large libraries the mapping work is done off the main thread, but a queue with tens of thousands of entries may still take a moment to appear. Shuffle starts playback from a shuffled copy of the loaded songs instead; it never reorders the list on screen.
 
+### Artist page
+
+On an artist's page, **All songs** sits between Top Songs and Albums. Tap **Browse every song by this artist** to open a full song list built from the artist's albums on the server. It uses the same sorting, search filtering, refresh and **Add to queue** actions as other song lists, and duplicate tracks are removed. For an artist with a large discography, collecting every album's tracks can take a while; the loading state stays until the request finishes.
+
+This artist list follows the active music-library filter. When an artist is a collection of other artists and no tracks are credited to it directly, the list falls back to every track on the albums listed for that artist. **Group artist releases by type**, under Settings → UI, is on by default and keeps the separate Albums, EPs, Singles and other release shelves. Turn it off to show all of the artist's albums in one continuous vertical grid under a plain **Albums** heading, newest year first. There is no **See all** row and no other release-type headings. The grid follows the Tile size setting for its number of columns. The change applies the next time the artist page opens; it does not re-shelf a page that is already on screen.
+
 ### Folder or index playback
 
 If your Subsonic-compatible server exposes the folder tree **or** provides an artist index (for example Gonic, Navidrome, or any backend with folder browsing enabled), Tempus lets you play an entire folder from anywhere in the library hierarchy:
@@ -458,6 +464,8 @@ Accent colors, from the wallpaper or picked, need Android 12 or newer, and some 
 **Tiles size**, under **Settings → UI**, sets how big album and artist covers are in grids and rows, and the Discover cards on Home. **Default** is the largest and **Tiny** the smallest.
 
 **Rounded corners** rounds the corners of covers and **Corners size** sets how much. Restart Tempus after changing either.
+
+**Group artist releases by type**, under **Settings → UI**, is on by default. Turn it off to show artist albums in one continuous vertical grid under a plain **Albums** heading, newest year first, instead of separate release-type shelves. There is no **See all** row, and the grid's number of columns follows **Tile size**. The next artist page you open uses the new choice.
 
 ### Sound
 

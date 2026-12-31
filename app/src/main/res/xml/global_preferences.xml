@@ -106,6 +106,12 @@
             android:key="song_rating_per_item" />
 
         <SwitchPreference
+            android:title="@string/settings_group_artist_releases_by_type_title"
+            android:defaultValue="true"
+            android:summary="@string/settings_group_artist_releases_by_type_summary"
+            android:key="artist_albums_categorized" />
+
+        <SwitchPreference
             android:title="@string/settings_track_number"
             android:defaultValue="false"
             android:summary="@string/settings_track_number_summary"
