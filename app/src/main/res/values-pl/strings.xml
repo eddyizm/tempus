@@ -1009,6 +1009,4 @@
 
 	
     <string name="hello_blank_fragment">Witaj pusty fragmencie</string>
-    <string name="devices_this_device">To urządznie</string>
-    <string name="devices_playing_on">Odtwarzanie na %1$s</string>
 </resources>
