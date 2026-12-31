@@ -515,6 +515,11 @@
     <string name="settings_precache_tracks_summary">W pełni ładuj następne utwory z kolejki do pamięci cache w tle, aby pomijanie było natychmiastowe i odtwarzanie mogło przetrwać krótkie utraty sygnału</string>
     <string name="settings_precache_wifi_only">Wczytuj wcześniej tylko na Wi-Fi</string>
     <string name="settings_precache_wifi_only_summary">Wstrzymaj wcześniejsze wczytywanie na ograniczonym połączeniu</string>
+	<string name="settings_experimental_cover_art_cache_title">Stała pamięć podręczna okładek [Eksperymentalne]</string>
+    <string name="settings_experimental_cover_art_cache_summary">Zapisuj okładki jako lokalne pliki, według albumu. Obraz pozostaje dostępny offline po pobraniu utworów.</string>
+    <string name="settings_clear_cover_art_cache_title">Wyczyść pamięć podręczną okładek</string>
+    <string name="settings_clear_cover_art_cache_summary">Usuń pliki okładek zapisane w pamięci podręcznej</string>
+    <string name="settings_clear_cover_art_cache_summary_stats">Odpięte: %1$s · Przypięte: %2$s · Glide: %3$s</string>
     <string name="settings_system_equalizer_summary">Zmień ustawienia audio</string>
     <string name="settings_system_equalizer_title">Korektor systemowy</string>
     <string name="settings_github_link">https://github.com/eddyizm/tempus</string>
@@ -627,8 +632,10 @@
     <string name="settings_imported">Zaimportowano %d ustawień</string>
     <string name="settings_import_invalid">To nie jest plik ustawień Tempus</string>
 	<string name="settings_network_playback_title">Odtwarzanie sieciowe</string>
+	<string name="settings_upnp_output_switcher_title">Wyświetlaj w przełączniku wyjść Androida</string>
+	<string name="settings_upnp_output_switcher_summary">Wyświetlaj odtwarzacze także w przełączniku wyjść odtwarzacza mediów Androida. Na telefonach z usługami Google Play, Google wyszukuje urządzenia do przesyłania po otwarciu Tempus. Uruchom aplikację ponownie, aby zmiany przyniosły efekt.</string>
     <string name="settings_upnp_title">Odtwarzacze UPnP / DLNA</string>
-    <string name="settings_upnp_summary">Znajdź i odtwarzaj na odtwarzaczach UPnP i DLNA w twojej sieci. Szuka tylko wtedy gdy, wybieranie urządzenia jest otwarte.</string>
+    <string name="settings_upnp_summary">Znajdź i odtwarzaj na odtwarzaczach UPnP i DLNA w twojej sieci. Szuka tylko wtedy gdy, zakładka "Urządzenia" jest otwarta.</string>
     <string name="settings_lan_remote_summary">Steruj aplikacją Tempus na innym urządzeniu, lub pozwól jej kontrolować to urządzenie. Nasłuchuje tylko gdy odbiornik jest włączony, i szuka tylko gdy ty szukasz urządzeń.</string>
     <string name="settings_theme">Motyw</string>
 	<string name="settings_dark_theme_style">Styl ciemnego motywu</string>
@@ -924,6 +931,10 @@
     <string name="la_server_switch_plaintext_password">Hasło jako zwykły tekst (stare serwery)</string>
     <string name="la_server_switch_local_url">Ustaw lokalny adres URL</string>
     <string name="la_server_switch_cert">Certyfikat klienta (mTLS)</string>
+	<string name="la_server_information_title">Informacje o serwerze</string>
+    <string name="la_server_address_in_use">W użyciu</string>
+    <string name="la_server_information_unavailable">Niedostępny </string>
+    <string name="la_server_information_not_configured">Nieskonfigurowany</string>
     <string name="la_server_switch_headers">Niestandardowe nagłówki HTTP</string>
     <string name="la_server_field_server_headers">Jeden na linię, np. CF-Access-Client-Id: wartość</string>
     <string name="error_custom_headers_invalid">Nieprawidłowy nagłówek na linii %1$s. Użyj Nazwa: wartość</string>
@@ -998,6 +1009,4 @@
 
 	
     <string name="hello_blank_fragment">Witaj pusty fragmencie</string>
-    <string name="devices_this_device">To urządznie</string>
-    <string name="devices_playing_on">Odtwarzanie na %1$s</string>
 </resources>

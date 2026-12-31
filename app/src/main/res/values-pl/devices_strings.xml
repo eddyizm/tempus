@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="devices_title">Urządzenia</string>
+    <string name="devices_network">Głośniki i telewizory</string>
+    <string name="devices_tempus">Odtwarzacze Tempus</string>
+    <string name="devices_none">Jeszcze nic nie znaleziono</string>
+    <string name="devices_searching">Szukanie urządzeń</string>
+    <string name="devices_this_device">To urządzenie</string>
+    <string name="devices_playing_on">Odtwarzanie na %1$s</string>
+    <string name="devices_pair_settings">Ustawienia zdalnego odtwarzacza</string>
+    <string name="devices_playing_on_this_device">Odtwarzanie na tym urządzeniu</string>
+    <string name="devices_menu_description">%1$s, %2$s</string>
+</resources>
