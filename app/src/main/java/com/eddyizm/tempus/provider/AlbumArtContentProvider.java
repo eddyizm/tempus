@@ -19,6 +19,7 @@ import com.eddyizm.tempus.BuildConfig;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.subsonic.utils.CacheUtil;
+import com.eddyizm.tempus.util.ArtworkColorSpaceUtil;
 import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.util.RadioCoverArtDownloader;
 
@@ -118,7 +119,7 @@ public class AlbumArtContentProvider extends ContentProvider {
             throw new FileNotFoundException("Artwork file not found for: " + uri);
         }
 
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+        return ArtworkColorSpaceUtil.openWithKnownColorSpace(context, file);
     }
 
     @Override
